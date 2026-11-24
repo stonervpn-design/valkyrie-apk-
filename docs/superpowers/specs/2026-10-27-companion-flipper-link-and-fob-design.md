@@ -1,8 +1,8 @@
-# FoxFW Companion — Flipper-Link Hardening + Decode Fob (Design)
+# Valkyrie Companion — Flipper-Link Hardening + Decode Fob (Design)
 
 **Date:** 2026-10-27
-**Component:** FoxFW companion Android app (`com.foxfw.companion`, v2.1) + the headless
-`fox_subghz_io.fap` radio bridge.
+**Component:** Valkyrie companion Android app (`com.valkyrie.companion`, v2.1) + the headless
+`valkyrie_subghz_io.fap` radio bridge.
 **Workspace:** `C:\Users\stone\OneDrive\Desktop\fox apk` — app source in `source/`, FAPs
 (binary + source) in `faps/`.
 
@@ -15,7 +15,7 @@ The companion app already has a broad feature set, but two things are unproven o
 1. **Nobody has proven that every feature's Flipper link actually carries data end-to-end
    over *live BLE*.** Many paths were validated over the USB CLI or on one channel, but the
    "launch a FAP + push/pull files over BLE" hop has been repeatedly built-but-not-fully-proven.
-2. **You can decode a sub-GHz fob but you can't *use* it from the phone** the way FoxFW's
+2. **You can decode a sub-GHz fob but you can't *use* it from the phone** the way Valkyrie's
    on-device fob view lets you — per-button, with the rolling counter, forging a fresh valid
    code when we hold the cipher.
 
@@ -27,7 +27,7 @@ decoder readout.
 
 ### Part A — Flipper-link audit & hardening
 - Prove, on hardware, the **live-BLE** path for every file-based feature: `appStart` of
-  `fox_subghz_io` / `fox_nfc_io` / `fox_import_settings`, plus chunked storage write/read.
+  `valkyrie_subghz_io` / `valkyrie_nfc_io` / `valkyrie_import_settings`, plus chunked storage write/read.
   This is the recurring built-but-unproven hop.
 - Confirm the **Hitag2/Fiat capture → phone cracker → result** loop end-to-end over BLE.
   (Both ends are built and byte-compatible: firmware `subghz_scene_fiat_v1_recover.c` emits
@@ -46,7 +46,7 @@ decoder readout.
 - Decoded items **retain their frame** (serial / counter / button / next) and the **raw `.sub`**;
   Decode rows become tappable.
 - A **fob screen**: per-button pad (buttons come from the protocol) + a live counter with
-  "send next" and a manual bump — FoxFW's fob behavior.
+  "send next" and a manual bump — Valkyrie's fob behavior.
 - **Cipher-backed** protocols forge a *fresh valid frame per press* and TX it; **decode-only**
   protocols fall back to **replay, explicitly labelled**.
 - A **general custom-modulation TX path** so the fob/Decode is not limited to the 4 fixed
@@ -76,7 +76,7 @@ decoder readout.
 - TX **outside the user's UK/ETSI SRD norms** by default (433.92 / 868).
 
 ## 5. Constraints
-- **Platform/brand fixed:** Kotlin / Jetpack Compose, package `com.foxfw.companion`, the FoxFW
+- **Platform/brand fixed:** Kotlin / Jetpack Compose, package `com.valkyrie.companion`, the Valkyrie
   brand, the existing 5-tab navigation and screen set.
 - **Build:** Temurin JDK21 + Android SDK + NDK r26b + Chaquopy (`buildPython` must be Python
   ≤ 3.12). `tail` on the gradle log masks `BUILD FAILED` as exit 0 — **grep the log for
@@ -133,18 +133,18 @@ Add to `phone_arke.py`:
 ### 6.2a Two TX routes
 A forged frame reaches the air one of two ways; the fob picks per variant from `fob_info`:
 - **Route A — phone-rendered RAW pulses.** For the `pp_*` clone ciphers (Porsche / Honda / Mazda /
-  Renault / Sheriff / Scherkhan), Pandora, and fixed-code gates — protocols FoxFW has no on-device
+  Renault / Sheriff / Scherkhan), Pandora, and fixed-code gates — protocols Valkyrie has no on-device
   encoder for — the phone renders pulses into a RAW `.sub` and the FAP replays them.
-- **Route B — Flipper-rendered protocol `.sub`.** For protocols FoxFW *does* encode (KIA now; the
+- **Route B — Flipper-rendered protocol `.sub`.** For protocols Valkyrie *does* encode (KIA now; the
   groundwork for un-deferring VAG/etc. later) the phone computes the forged fields
   (serial/counter/key) and writes a *keyed protocol* `.sub`; the FAP TXes it through the firmware's
   own encoder (the `ProtoPirate` emulate path / `subghz_txrx_create_protocol_key` + protocol
   registry — both already in the firmware), and the Flipper does the Manchester rendering.
-- Route B needs `fox_subghz_io` to gain a protocol-`.sub` TX mode (or reuse ProtoPirate's emulate)
+- Route B needs `valkyrie_subghz_io` to gain a protocol-`.sub` TX mode (or reuse ProtoPirate's emulate)
   and a phone-variant → firmware-protocol name map. **Build Route B's plumbing once, with KIA V6 as
   the first client.**
 
-### 6.3 General custom modulation (FAP change, `fox_subghz_io`)
+### 6.3 General custom modulation (FAP change, `valkyrie_subghz_io`)
 Make the TX path **honor the preset embedded in the `.sub`** (`Preset:` plus
 `Custom_preset_module` / `Custom_preset_data`) instead of only the CLI preset index; fall back
 to the CLI index when the `.sub` carries no custom preset. This one change:
@@ -161,7 +161,7 @@ the `.sub` it generates; the FAP honors it.
 
 ### 6.4 Data model + UI
 - Extend `DecodeFeed.Item` to carry the `ArkeEngine.Frame` + the raw `subText`.
-- `DecodeScreen` rows get `onClick` → navigate to a new `FobScreen.kt` (Compose, FoxFW brand,
+- `DecodeScreen` rows get `onClick` → navigate to a new `FobScreen.kt` (Compose, Valkyrie brand,
   reusing existing cards/pills/chips/dropdowns). TX via `FlipperRf.tx` at the item's frequency +
   (custom) preset, with the Int / Ext / Auto CC1101 selector.
 
@@ -193,10 +193,10 @@ The Flipper's RPC rides a USB CDC/VCP serial port exactly as it rides BLE (`star
   (`bt_custom_data_tx`), which has no USB path. Everything else works over USB.
 
 ## 7. What's left to the builder
-- Exact fob pad visual/layout (follow the FoxFW brand + existing Compose patterns).
+- Exact fob pad visual/layout (follow the Valkyrie brand + existing Compose patterns).
 - **Per-protocol button maps** (code → label) for the encoder-backed families — read each
   encoder's `button` argument semantics.
-- Confirm `subghz_file_encoder_worker` TX in `fox_subghz_io` has the preset loaded before the
+- Confirm `subghz_file_encoder_worker` TX in `valkyrie_subghz_io` has the preset loaded before the
   async TX starts, and parse the `.sub` preset accordingly (guard malformed data).
 - The **device test checklist** for the live-BLE hops (connect → capture → crack → result;
   decode → fob → TX; archive replay; NFC FAP launch; settings sync).

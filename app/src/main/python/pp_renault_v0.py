@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""pp_renault_v0.py -- pure-Python port of the ProtoPirate FoxEdition firmware
+r"""pp_renault_v0.py -- pure-Python port of the ProtoPirate ValkyrieEdition firmware
 decoder `renault_v0.c` (Renault "Type 13" KEYLESS rolling entry, plus the several
 STATIC frame types 0x04/0x0C/0x1A/0x3B/0x3F).
 
@@ -19,7 +19,7 @@ we can:
 
 The bit maths, Manchester state machine, TE profiles and framing all mirror the C
 1:1. Ported from:
-  applications/fox/ProtoPirate_FoxEdition/protocols/renault_v0.c   (2.0-2.0.7)
+  applications/fox/ProtoPirate_ValkyrieEdition/protocols/renault_v0.c   (2.0-2.0.7)
 Matrix cross-checked identical against lib/subghz/protocols/renault_v0.c (ARF dev).
 
 Run:  py -3.13 pp_renault_v0.py     (self-test, prints PASS/FAIL per check)

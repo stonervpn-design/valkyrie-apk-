@@ -1,5 +1,5 @@
 """
-FoxFW companion — melody -> Flipper tone file.
+Valkyrie companion — melody -> Flipper tone file.
 
 Converts a clip's lead melody into a monophonic tone the Flipper piezo can play:
 PCM (from Android MediaCodec on the phone, or a WAV on the host) ->

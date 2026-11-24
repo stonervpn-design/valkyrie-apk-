@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 r"""pp_honda_mazda.py -- three plaintext (no-secret-key) Flipper Sub-GHz keyless
-entry decoders ported bit-for-bit from ProtoPirate FoxEdition C to pure Python:
+entry decoders ported bit-for-bit from ProtoPirate ValkyrieEdition C to pure Python:
 
     * Honda V1  (honda_v1.c)  -- OOK/AM, merged-Manchester at te 1000/2000us.
                                  Key = serial(28b) + button high-nibble + a fixed

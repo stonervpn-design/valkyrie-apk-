@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""pp_scherkhan.py -- pure-Python bit-exact port of the Flipper Sub-GHz
 Scher-Khan Magicar car-alarm decoder (lib/subghz/protocols/scher_khan.c,
-ProtoPirate FoxEdition edition).
+ProtoPirate ValkyrieEdition edition).
 
 Handles the whole Scher-Khan / Magicar family that the firmware knows:
 

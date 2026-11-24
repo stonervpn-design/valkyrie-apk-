@@ -1,17 +1,17 @@
-# FoxFW Companion — Flipper-Link Hardening + Decode Fob + USB — Implementation Plan
+# Valkyrie Companion — Flipper-Link Hardening + Decode Fob + USB — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make the companion drive the Flipper over BLE *and* USB with proven data flow, and let the user tap a decoded sub to work the full fob (per-button + rolling counter, cipher-forged where we have it, labelled replay otherwise) with the Flipper transmitting on the internal/external CC1101.
 
-**Architecture:** A pure-Python encode engine (Chaquopy) forges frames two ways — Route A (phone renders RAW pulses) and Route B (phone forges fields, the Flipper's own encoder renders a keyed protocol `.sub`). The `fox_subghz_io` FAP gains: honor the `.sub`'s own preset (custom modulation), write an op-status file, and a protocol-`.sub` TX mode. The Kotlin app gains a `FlipperLink` transport abstraction with BLE + new USB (CDC-ACM) implementations behind a `FlipperTransport` manager, a retained-frame `DecodeFeed`, and a `FobScreen`.
+**Architecture:** A pure-Python encode engine (Chaquopy) forges frames two ways — Route A (phone renders RAW pulses) and Route B (phone forges fields, the Flipper's own encoder renders a keyed protocol `.sub`). The `valkyrie_subghz_io` FAP gains: honor the `.sub`'s own preset (custom modulation), write an op-status file, and a protocol-`.sub` TX mode. The Kotlin app gains a `FlipperLink` transport abstraction with BLE + new USB (CDC-ACM) implementations behind a `FlipperTransport` manager, a retained-frame `DecodeFeed`, and a `FobScreen`.
 
 **Tech Stack:** Kotlin / Jetpack Compose; Chaquopy Python (≤3.12); Android USB-host CDC-ACM (`usb-serial-for-android`); C FAP built with `fbt`; firmware RPC (protobuf) + BLE serial service.
 
 **Spec:** `docs/superpowers/specs/2026-10-27-companion-flipper-link-and-fob-design.md` (read it; this plan argues from it).
 
 ## Global Constraints
-- Package `com.foxfw.companion`, Kotlin/Compose, FoxFW brand, existing 5-tab nav — unchanged.
+- Package `com.valkyrie.companion`, Kotlin/Compose, Valkyrie brand, existing 5-tab nav — unchanged.
 - Build: Temurin JDK21 + Android SDK + NDK r26b + Chaquopy (`buildPython` Python ≤ 3.12). **Grep the gradle log for `BUILD SUCCESSFUL`** (`tail` masks `BUILD FAILED` as exit 0).
 - FAP built via the **absolute** `fbt.cmd` path (relative fails silently); grep its log for `APPCHK`/success.
 - Workspace is `C:\Users\stone\OneDrive\Desktop\fox apk`. Do **not** run gradle/fbt inside OneDrive (sync-locks `build/`/`.gradle`): build in a local scratch, land APK/FAP + source changes back in `fox apk`.
@@ -36,12 +36,12 @@
 - `phone_arke.py` — MODIFY. Re-export `fob_info`/`forge` so Kotlin calls one module.
 - `test/test_fob_engine.py` — NEW host tests (run with WSL `python3`).
 
-**FAP C (`faps/src/fox_subghz_io/`, mirrored into the firmware tree to build)**
-- `fox_subghz_io.c` — MODIFY. Honor `.sub` preset; write status file; add `TXP` protocol-`.sub` TX.
+**FAP C (`faps/src/valkyrie_subghz_io/`, mirrored into the firmware tree to build)**
+- `valkyrie_subghz_io.c` — MODIFY. Honor `.sub` preset; write status file; add `TXP` protocol-`.sub` TX.
 - `sub_preset.c` / `sub_preset.h` — NEW. Pure `.sub`-preset parse (host-unit-testable).
 - `test/test_sub_preset.c` — NEW host test (WSL gcc).
 
-**Kotlin (`app/src/main/java/com/foxfw/companion/`)**
+**Kotlin (`app/src/main/java/com/valkyrie/companion/`)**
 - `FlipperLink.kt` — NEW. Transport interface (RPC surface).
 - `FlipperTransport.kt` — NEW. Active-link manager + arbitration.
 - `FlipperUsb.kt` — NEW. CDC-ACM link.
@@ -52,7 +52,7 @@
 - `FobScreen.kt` — NEW. Fob UI.
 - `Screens.kt` / `MainActivity.kt` — MODIFY. Tappable decode rows → fob nav; transport indicator; USB offload gating.
 - `PsaOffload.kt` — MODIFY. Gate on `customConnected()`.
-- `app/src/test/java/com/foxfw/companion/*` — NEW JVM unit tests (RPC framing, arbitration, JSON parse).
+- `app/src/test/java/com/valkyrie/companion/*` — NEW JVM unit tests (RPC framing, arbitration, JSON parse).
 - `AndroidManifest.xml` + `res/xml/device_filter.xml` — MODIFY/NEW. USB attach filter.
 
 **Docs**
@@ -128,7 +128,7 @@ def test_forge_replay_variant_errors():
 
 **Interfaces:**
 - Consumes: `arke_kia67_lr.kia_v6_build_frame(fx, serial, btn, cnt)`; the KIA V6 phone decoder (for field round-trip).
-- Produces: `forge(...)` for Route-B variants returns `{"route":"B","sub":"<protocol .sub text>", "protocol": "<firmware protocol name>"}`. A `FW_PROTOCOL: dict[str,str]` mapping phone variant → firmware protocol name (KIA V6 → the FoxFW KIA protocol that owns `Key/Key_2/Key_3`).
+- Produces: `forge(...)` for Route-B variants returns `{"route":"B","sub":"<protocol .sub text>", "protocol": "<firmware protocol name>"}`. A `FW_PROTOCOL: dict[str,str]` mapping phone variant → firmware protocol name (KIA V6 → the Valkyrie KIA protocol that owns `Key/Key_2/Key_3`).
 
 - [ ] **Step 1: Write the failing test**
 ```python
@@ -149,12 +149,12 @@ def test_forge_kia_v6_fields_roundtrip_phone_decoder():
 ## Task F1: FAP honors the `.sub`'s own preset (custom modulation) + fallback
 
 **Files:**
-- Create: `faps/src/fox_subghz_io/sub_preset.{c,h}`
-- Create: `faps/src/fox_subghz_io/test/test_sub_preset.c`
-- Modify: `faps/src/fox_subghz_io/fox_subghz_io.c`
+- Create: `faps/src/valkyrie_subghz_io/sub_preset.{c,h}`
+- Create: `faps/src/valkyrie_subghz_io/test/test_sub_preset.c`
+- Modify: `faps/src/valkyrie_subghz_io/valkyrie_subghz_io.c`
 
 **Interfaces:**
-- Produces: `bool fox_sub_preset_parse(const char* sub_text, FoxPreset* out)` → fills `{has_custom, name[32], regs[64], regs_len}` or `{has_custom=false}` when no `Custom_preset_data`. `fox_do_tx`/`fox_do_rx` call it: custom → `FuriHalSubGhzPresetCustom` + regs; else the CLI preset index as today.
+- Produces: `bool valkyrie_sub_preset_parse(const char* sub_text, FoxPreset* out)` → fills `{has_custom, name[32], regs[64], regs_len}` or `{has_custom=false}` when no `Custom_preset_data`. `valkyrie_do_tx`/`valkyrie_do_rx` call it: custom → `FuriHalSubGhzPresetCustom` + regs; else the CLI preset index as today.
 
 - [ ] **Step 1: Write the failing test** (pure C, WSL gcc):
 ```c
@@ -163,20 +163,20 @@ void test_parses_custom_regs(void){ /* feed a .sub with Custom_preset_data: 02 0
 void test_no_custom_returns_false(void){ /* .sub with Preset: FuriHalSubGhzPresetOok650Async -> has_custom==false */ }
 void test_malformed_regs_rejected(void){ /* odd/garbage Custom_preset_data -> has_custom==false (fall back) */ }
 ```
-- [ ] **Step 2: Run, verify fail** — Run: `wsl -d kali-linux bash -lc 'gcc -I faps/src/fox_subghz_io faps/src/fox_subghz_io/sub_preset.c faps/src/fox_subghz_io/test/test_sub_preset.c -o /tmp/tsp && /tmp/tsp'`. Expected: FAIL (link error — `fox_sub_preset_parse` undefined).
-- [ ] **Step 3: Implement** `sub_preset.c` (pure string/hex parse, no furi). Then wire `fox_do_tx`/`fox_do_rx` to prefer the parsed custom preset, else the CLI index. Guard: malformed → fall back to the CLI index (never TX on an undefined preset).
-- [ ] **Step 4: Run, verify pass** (host test). Then build the FAP: `<abs>\fbt.cmd fap_fox_subghz_io COMPACT=1 DEBUG=0` — Expected: `APPCHK ... fox_subghz_io.fap` passes. (Radio behavior = Task V1.)
+- [ ] **Step 2: Run, verify fail** — Run: `wsl -d kali-linux bash -lc 'gcc -I faps/src/valkyrie_subghz_io faps/src/valkyrie_subghz_io/sub_preset.c faps/src/valkyrie_subghz_io/test/test_sub_preset.c -o /tmp/tsp && /tmp/tsp'`. Expected: FAIL (link error — `valkyrie_sub_preset_parse` undefined).
+- [ ] **Step 3: Implement** `sub_preset.c` (pure string/hex parse, no furi). Then wire `valkyrie_do_tx`/`valkyrie_do_rx` to prefer the parsed custom preset, else the CLI index. Guard: malformed → fall back to the CLI index (never TX on an undefined preset).
+- [ ] **Step 4: Run, verify pass** (host test). Then build the FAP: `<abs>\fbt.cmd fap_valkyrie_subghz_io COMPACT=1 DEBUG=0` — Expected: `APPCHK ... valkyrie_subghz_io.fap` passes. (Radio behavior = Task V1.)
 - [ ] **Step 5: Commit** `git commit -am "feat(fap): honor .sub-embedded preset + fallback"`
 
 ## Task F2: FAP writes an op-status file
 
 **Files:**
-- Modify: `faps/src/fox_subghz_io/fox_subghz_io.c`
+- Modify: `faps/src/valkyrie_subghz_io/valkyrie_subghz_io.c`
 
 **Interfaces:**
-- Produces: every op writes `/ext/apps_data/fox_companion/io_status.txt` as its last act — one token: `ok` / `radio-fail` / `no-device` / `bad-args`. Written even on the error paths (before `return`).
+- Produces: every op writes `/ext/apps_data/valkyrie_companion/io_status.txt` as its last act — one token: `ok` / `radio-fail` / `no-device` / `bad-args`. Written even on the error paths (before `return`).
 
-- [ ] **Step 1 (host-unit where possible, else device):** factor the exit→token mapping into `const char* fox_status_token(int code)` with a tiny host test (`-2→"radio-fail"`, `-3→"no-device"`, `0→"ok"`). Run via WSL gcc. Expected: FAIL then PASS.
+- [ ] **Step 1 (host-unit where possible, else device):** factor the exit→token mapping into `const char* valkyrie_status_token(int code)` with a tiny host test (`-2→"radio-fail"`, `-3→"no-device"`, `0→"ok"`). Run via WSL gcc. Expected: FAIL then PASS.
 - [ ] **Step 2: Implement** the status-file write at each op's end (success and every early-return error), using the mapped token; create the dir if missing.
 - [ ] **Step 3: Build** the FAP (as F1). Expected: APPCHK pass.
 - [ ] **Step 4: Commit** `git commit -am "feat(fap): write io_status.txt op result"`
@@ -184,7 +184,7 @@ void test_malformed_regs_rejected(void){ /* odd/garbage Custom_preset_data -> ha
 ## Task F3: FAP `TXP` — TX a keyed protocol `.sub` via the firmware encoder (Route B)
 
 **Files:**
-- Modify: `faps/src/fox_subghz_io/fox_subghz_io.c`
+- Modify: `faps/src/valkyrie_subghz_io/valkyrie_subghz_io.c`
 
 **Interfaces:**
 - Consumes: the firmware protocol registry + `subghz_transmitter_*` / `subghz_txrx_create_protocol_key` path (as used by `ProtoPirate` emulate and `applications/.../subghz_txrx_create_protocol_key.c`).
@@ -197,8 +197,8 @@ void test_malformed_regs_rejected(void){ /* odd/garbage Custom_preset_data -> ha
 ## Task K1: `DecodeFeed` retains frame + sub; `ArkeEngine` fob bridge; tappable rows
 
 **Files:**
-- Modify: `app/src/main/java/com/foxfw/companion/DecodeFeed.kt`, `ArkeEngine.kt`, `Screens.kt` (DecodeScreen), `phone_arke.py`
-- Create: `app/src/test/java/com/foxfw/companion/FobBridgeTest.kt`
+- Modify: `app/src/main/java/com/valkyrie/companion/DecodeFeed.kt`, `ArkeEngine.kt`, `Screens.kt` (DecodeScreen), `phone_arke.py`
+- Create: `app/src/test/java/com/valkyrie/companion/FobBridgeTest.kt`
 
 **Interfaces:**
 - Consumes: B1/B2/B3 (`fob_info`, `forge`); `phone_arke` re-exports them.
@@ -218,8 +218,8 @@ void test_malformed_regs_rejected(void){ /* odd/garbage Custom_preset_data -> ha
 ## Task K2: `FlipperRf` — status readback, custom preset, `txProtocol`; PSA gate fix
 
 **Files:**
-- Modify: `app/src/main/java/com/foxfw/companion/FlipperRf.kt`, `PsaOffload.kt`
-- Create: `app/src/test/java/com/foxfw/companion/FlipperRfTest.kt`
+- Modify: `app/src/main/java/com/valkyrie/companion/FlipperRf.kt`, `PsaOffload.kt`
+- Create: `app/src/test/java/com/valkyrie/companion/FlipperRfTest.kt`
 
 **Interfaces:**
 - Consumes: F1 (preset), F2 (`io_status.txt`), F3 (`TXP`); `ArkeEngine.ForgeResult`.
@@ -234,14 +234,14 @@ void test_malformed_regs_rejected(void){ /* odd/garbage Custom_preset_data -> ha
 ## Task K3: `FobScreen` — per-button pad, counter, send/bump, replay labelling
 
 **Files:**
-- Create: `app/src/main/java/com/foxfw/companion/FobScreen.kt`
+- Create: `app/src/main/java/com/valkyrie/companion/FobScreen.kt`
 - Modify: `Screens.kt` / `MainActivity.kt` (nav Decode row → FobScreen)
 
 **Interfaces:**
 - Consumes: K1 (`Item` w/ frame+sub, `fobInfo`/`forge`), K2 (`FlipperRf.tx`/`txProtocol` + `TxResult`).
 - Produces: `FobScreen(item, onBack)` Composable.
 
-- [ ] **Step 1 (device-verified UI task):** Build `FobScreen`: header (make/serial), a **per-button pad** from `fobInfo.buttons`, a **counter** field (shows `frame.cnt`) with **Send next** (counter+1, forge, TX) and **manual bump/set**; CC1101 Int/Ext/Auto selector. `has_cipher` → forge+TX via Route A (`tx`) or Route B (`txProtocol`); else a clearly-labelled **"Replay (won't open a rolling receiver)"** button that re-sends `item.subText`. Surface `TxResult` (sent / radio-fail / no-device / not-connected). Follow FoxFW brand + existing `FoxCard`/`PickChip`/`PickDropdown`.
+- [ ] **Step 1 (device-verified UI task):** Build `FobScreen`: header (make/serial), a **per-button pad** from `fobInfo.buttons`, a **counter** field (shows `frame.cnt`) with **Send next** (counter+1, forge, TX) and **manual bump/set**; CC1101 Int/Ext/Auto selector. `has_cipher` → forge+TX via Route A (`tx`) or Route B (`txProtocol`); else a clearly-labelled **"Replay (won't open a rolling receiver)"** button that re-sends `item.subText`. Surface `TxResult` (sent / radio-fail / no-device / not-connected). Follow Valkyrie brand + existing `FoxCard`/`PickChip`/`PickDropdown`.
 - [ ] **Step 2: Build** APK. Expected: `BUILD SUCCESSFUL`.
 - [ ] **Step 3: Verify (device, Task V1):** tap a decoded Porsche/KIA sub → pad renders, Send next advances the displayed counter and the TX result reflects reality; a decode-only (VAG) sub shows replay-only labelling and no forge button.
 - [ ] **Step 4: Commit** `git commit -am "feat(fob): FobScreen per-button pad + counter + replay labelling"`
@@ -249,9 +249,9 @@ void test_malformed_regs_rejected(void){ /* odd/garbage Custom_preset_data -> ha
 ## Task C1: `FlipperLink` abstraction + `FlipperTransport` + BLE conforms
 
 **Files:**
-- Create: `app/src/main/java/com/foxfw/companion/FlipperLink.kt`, `FlipperTransport.kt`
+- Create: `app/src/main/java/com/valkyrie/companion/FlipperLink.kt`, `FlipperTransport.kt`
 - Modify: `FlipperBle.kt` (implement `FlipperLink`), `FlipperRf.kt` (use `FlipperTransport`)
-- Create: `app/src/test/java/com/foxfw/companion/TransportArbitrationTest.kt`
+- Create: `app/src/test/java/com/valkyrie/companion/TransportArbitrationTest.kt`
 
 **Interfaces:**
 - Produces: `interface FlipperLink` (suspend `storageWrite/read/mkdir/delete/list/stat`, `appStart`, `deviceInfo/powerInfo/getDateTime/setDateTime/playAlert/reboot/factoryReset`, screen stream + input, `val connected: Boolean`, `val kind: LinkKind`). `object FlipperTransport { val active: FlipperLink?; fun prefer(...) ; val kind }` — prefers USB when both present, falls back to BLE on loss. `FlipperRf.connected`/calls route through `FlipperTransport.active`.
@@ -265,9 +265,9 @@ void test_malformed_regs_rejected(void){ /* odd/garbage Custom_preset_data -> ha
 ## Task C2: `FlipperUsb` — CDC-ACM RPC link
 
 **Files:**
-- Create: `app/src/main/java/com/foxfw/companion/FlipperUsb.kt`
+- Create: `app/src/main/java/com/valkyrie/companion/FlipperUsb.kt`
 - Modify: `app/build.gradle.kts` (add `usb-serial-for-android`), `app/src/main/java/.../Proto.kt` (reuse framing; extract the varint-length reassembler so USB + BLE share it)
-- Create: `app/src/test/java/com/foxfw/companion/RpcFramingTest.kt`
+- Create: `app/src/test/java/com/valkyrie/companion/RpcFramingTest.kt`
 
 **Interfaces:**
 - Consumes: C1 (`FlipperLink`), `Proto` codec.

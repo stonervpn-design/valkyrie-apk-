@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task (Native execution was chosen). Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make the FoxFW companion app reflect the *entire* proven Pandora suite natively — emulate the real D-605/MAX (ARM) and DXL-5000 (PIC18) keyfob firmwares on the phone, recover their unlock codes (the "code-grabber"/Cracker), and forge+transmit command frames — using the Flipper only as the OOK CC1101 radio.
+**Goal:** Make the Valkyrie companion app reflect the *entire* proven Pandora suite natively — emulate the real D-605/MAX (ARM) and DXL-5000 (PIC18) keyfob firmwares on the phone, recover their unlock codes (the "code-grabber"/Cracker), and forge+transmit command frames — using the Flipper only as the OOK CC1101 radio.
 
 **Architecture:** Port the proven C from the Flipper firmware apps into the app's existing NDK tree. The ARM emulator (`pa_emu`+`thumb_core`) already ships in the app and exposes the full proven path (boot, buttons, knock, `tx_edge` OOK bit-bang capture, framebuffer) — the current `pandora_jni.c` just bypasses it with a byte-shortcut; switch to the real path. Add a PIC18 emulator (`pic18_core`+`ihex` vendored verbatim; a portable `pic_emu` driver extracted from `PandoraPIC/main.c` the same way `pa_emu`/`pa_rf` were extracted from `PandoraARM/main.c`). Add a `cracker` module (ARM knock-scan + PIC PIN recover/brute, extracted from `PandoraPINBrute/main.c`). Correct the RF to OOK at the proven parameters. Rework `PandoraScreen` into a load→detect→crack→emulate→forge→TX suite.
 
@@ -13,16 +13,16 @@
 - `C:\Users\stone\Downloads\mob_only_build\applications\system\PandoraPIC\main.c` + `lib/pic18core/{pic18_core.c,pic18_core.h,ihex.c,ihex.h}` — DXL-5000 PIC18 driver + core.
 - `C:\Users\stone\Downloads\mob_only_build\applications\system\PandoraPINBrute\main.c` — the Cracker (auto-detect ARM/PIC → knock / PIN).
 - `C:\Users\stone\pandora-tembed\src\radio_tembed.cpp` + `lib\pandora_emu\pa_emu.c` — proven RF params + the full-emu `pa_transmit` edge path.
-- Existing app native: `C:\Users\stone\foxfw-companion-app\app\src\main\cpp\pandora\{pa_emu.c,pa_emu.h,pa_rf.c,thumb_core.c,pandora_jni.c}`.
+- Existing app native: `C:\Users\stone\valkyrie-companion-app\app\src\main\cpp\pandora\{pa_emu.c,pa_emu.h,pa_rf.c,thumb_core.c,pandora_jni.c}`.
 
 ## Global Constraints
 
 - **Modulation is OOK for every Pandora variant.** D-605/MAX bit-bang OOK on the ARM DATA pin; DXL-5000 bit-bangs OOK on LATB. Never 2-FSK. (The earlier 2-FSK companion change was wrong and is reverted by this plan.)
 - **Proven RF parameters (from `radio_tembed.cpp` + `pa_emu.c` profiles):** D-605 carrier base `433926875` Hz, TX half-bit cell `rf_tx_cell_us = 400` µs; MAX cell `500` µs; DXL-5000 OOK on LATB, cell per its PIC profile. Frame = preamble `0xAA`,`1`,`0xAA` + 9 data bytes (ARM) / per-fw (PIC), Manchester MSB-first, ×4 with inter-frame gap. Prefer the firmware-captured `tx_edge` timings over any synthesized half-bit when the full-emu path is used.
 - **Port proven C verbatim where possible.** `pic18_core.c`/`ihex.c` are pure C (no Furi) — vendor unchanged. Extract driver/cracker logic from the Flipper `main.c` files into new pure-C files; do not invent algorithms.
-- **No new BLE channel / no firmware reflash required.** TX goes through the existing `fox_subghz_io.fap` (already on-device) via `FlipperRf`, using an OOK preset index the current firmware already supports (stock `Ook650Async` = preset 1). Do not depend on reflashing preset 4.
+- **No new BLE channel / no firmware reflash required.** TX goes through the existing `valkyrie_subghz_io.fap` (already on-device) via `FlipperRf`, using an OOK preset index the current firmware already supports (stock `Ook650Async` = preset 1). Do not depend on reflashing preset 4.
 - **Core-firmware-change archive rule:** if any edit touches shared firmware (`api_symbols.csv`, `firmware_api.c`, `lib/*`, `targets/*`) — not FAP app code, not app/ code — copy it to `C:\Users\stone\OneDrive\Desktop\core firmware changes`. This plan is not expected to touch shared firmware.
-- Package `com.foxfw.companion`; JDK21 at `C:\Users\stone\android-build-tools\jdk-extract\jdk-21.0.12.1+1`; build `./gradlew assembleDebug`; adb at `C:\Users\stone\android-build-tools\sdk\platform-tools\adb.exe`; phone S22 Ultra wireless adb `192.168.1.197`.
+- Package `com.valkyrie.companion`; JDK21 at `C:\Users\stone\android-build-tools\jdk-extract\jdk-21.0.12.1+1`; build `./gradlew assembleDebug`; adb at `C:\Users\stone\android-build-tools\sdk\platform-tools\adb.exe`; phone S22 Ultra wireless adb `192.168.1.197`.
 
 ## Review Focus
 
@@ -75,7 +75,7 @@ void test_pic_short_buffer_safe(void) {       // Review Focus: truncated file
 **Files:**
 - Create: `app/src/main/cpp/pandora/pic_emu.c`, `pic_emu.h` — profiles (`mariofull`/`mario2` from `PandoraPIC/main.c`), boot-to-main-loop, button inject, SW-SPI framebuffer capture, OOK `tx_edge` capture on LATB, `pic_forge(...)`.
 - Create: `app/src/main/cpp/pandora/pic_jni.c` — `PandoraPicNative` JNI.
-- Create (Kotlin): `app/src/main/java/com/foxfw/companion/PandoraPicNative.kt`.
+- Create (Kotlin): `app/src/main/java/com/valkyrie/companion/PandoraPicNative.kt`.
 - Modify: `CMakeLists.txt` (add `pic_emu.c pic_jni.c` to the lib), `hosttest/test_pic_core.c` (add forge test).
 
 **Interfaces:**
@@ -105,7 +105,7 @@ void test_pic_forge_frame(void) {
 
 **Files:**
 - Modify: `app/src/main/cpp/pandora/pandora_jni.c` — add a `forgeEdges` path that boots `pa_emu`, injects the knock + command gesture, and captures `tx_edge` (level, insn) into an edge list at `rf_tx_cell_us`; keep the existing byte `forge` for decode round-trip. Remove the misleading 2-FSK globals (`g_last_modtyp`-driven FSK decision stays for *reporting* only, never to pick modulation).
-- Modify: `app/src/main/java/com/foxfw/companion/PandoraNative.kt` — add `forgeEdges(...): IntArray?` (signed-µs OOK pulses) and `knockCode(fw): IntArray?`; keep `forge`/`decode`.
+- Modify: `app/src/main/java/com/valkyrie/companion/PandoraNative.kt` — add `forgeEdges(...): IntArray?` (signed-µs OOK pulses) and `knockCode(fw): IntArray?`; keep `forge`/`decode`.
 - Modify: `hosttest` (ARM) — add an edge-forge + round-trip test if a host harness exists; else a JNI-level assertion documented in the ledger.
 
 **Interfaces:**
@@ -155,8 +155,8 @@ void test_pin_not_found(void){ assert(pic_crack_pin(zeroed,lz)==-1); } // Review
 ### Task 5: Correct the OOK TX radio path in the app
 
 **Files:**
-- Modify: `app/src/main/java/com/foxfw/companion/PandoraNative.kt` — `subFile(pulses, freqHz=433926875, model)` writes `Preset: FuriHalSubGhzPresetOok650Async` (stock OOK); drop the `fsk`/`PANDORA_2FSK_REGS` branch. `pulses(...)` half-bit defaults from model (400 D-605 / 500 MAX) — but when `forgeEdges` (Task 3) is used, transmit those captured edges directly.
-- Modify: `app/src/main/java/com/foxfw/companion/FlipperRf.kt` — remove `PANDORA_2FSK`; Pandora uses `AM650` (preset 1 = OOK).
+- Modify: `app/src/main/java/com/valkyrie/companion/PandoraNative.kt` — `subFile(pulses, freqHz=433926875, model)` writes `Preset: FuriHalSubGhzPresetOok650Async` (stock OOK); drop the `fsk`/`PANDORA_2FSK_REGS` branch. `pulses(...)` half-bit defaults from model (400 D-605 / 500 MAX) — but when `forgeEdges` (Task 3) is used, transmit those captured edges directly.
+- Modify: `app/src/main/java/com/valkyrie/companion/FlipperRf.kt` — remove `PANDORA_2FSK`; Pandora uses `AM650` (preset 1 = OOK).
 - Modify: `app/src/main/cpp/pandora/pandora_jni.c` — keep `nativeModTyp`/`nativeDeviHz` for *reporting only*; they must not steer modulation.
 
 **Interfaces:**
@@ -174,7 +174,7 @@ void test_pin_not_found(void){ assert(pic_crack_pin(zeroed,lz)==-1); } // Review
 ### Task 6: Rework `PandoraScreen` into the full native suite
 
 **Files:**
-- Modify: `app/src/main/java/com/foxfw/companion/PandoraScreen.kt` — flow: **Load dump** (file picker; bundled examples as defaults) → **Detect** variant (`PandoraCracker.detect`) → **Crack** (knock for ARM via `knock`, PIN for PIC via `pin`; show result, offer save `_KNOCK.txt`/`_PIN.txt`) → **Emulate** (optional: render `framebuffer()`; inject knock + buttons) → **Forge + TX** (OOK via Flipper; status shows "OOK @433.9269", "connect Flipper to transmit" when offline) → **Decode** a captured frame.
+- Modify: `app/src/main/java/com/valkyrie/companion/PandoraScreen.kt` — flow: **Load dump** (file picker; bundled examples as defaults) → **Detect** variant (`PandoraCracker.detect`) → **Crack** (knock for ARM via `knock`, PIN for PIC via `pin`; show result, offer save `_KNOCK.txt`/`_PIN.txt`) → **Emulate** (optional: render `framebuffer()`; inject knock + buttons) → **Forge + TX** (OOK via Flipper; status shows "OOK @433.9269", "connect Flipper to transmit" when offline) → **Decode** a captured frame.
 - Modify: `WhatsNew.kt` (add the native Pandora-suite entry), `Tools.kt` (tile subtitle if needed).
 
 **Interfaces:**
@@ -190,8 +190,8 @@ void test_pin_not_found(void){ assert(pic_crack_pin(zeroed,lz)==-1); } // Review
 
 - [ ] **Step 1: `./gradlew assembleDebug` (NDK rebuilds all libs) — Expected: BUILD SUCCESSFUL; all four native libs present in the APK.**
 - [ ] **Step 2: `adb install -r` to the S22 Ultra.**
-- [ ] **Step 3: On-device: load D-605 / MAX / DXL-5000 examples → Crack returns `UP OK OK UP UP DOWN` / `UP OK DOWN OK UP DOWN` / `2552`. Forge a frame. With Flipper BLE-connected, TX → status "OOK @433.9269"; the `fox_subghz_io` TX runs and exits clean (loader info → none running).**
-- [ ] **Step 4: Commit; update memory `project_foxfw_companion_app.md` with the native Pandora suite.**
+- [ ] **Step 3: On-device: load D-605 / MAX / DXL-5000 examples → Crack returns `UP OK OK UP UP DOWN` / `UP OK DOWN OK UP DOWN` / `2552`. Forge a frame. With Flipper BLE-connected, TX → status "OOK @433.9269"; the `valkyrie_subghz_io` TX runs and exits clean (loader info → none running).**
+- [ ] **Step 4: Commit; update memory `project_valkyrie_companion_app.md` with the native Pandora suite.**
 
 ## Self-Review notes
 
