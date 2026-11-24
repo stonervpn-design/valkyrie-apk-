@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Flipper Zero CDC VCP: VID 0x0483 (1155) / PID 0x5740 (22336). -->
+    <usb-device vendor-id="1155" product-id="22336" />
+    <!-- Silicon Labs CP210x / CP2102N (the BFFB v2's USB-UART bridge): VID 0x10C4 (4292). -->
+    <usb-device vendor-id="4292" />
+    <!-- Espressif native USB-Serial/JTAG (ESP32-C3/C5/S2/S3): VID 0x303A (12346). -->
+    <usb-device vendor-id="12346" />
+    <!-- QinHeng CH340 / CH9102 UART bridge (common ESP boards): VID 0x1A86 (6790). -->
+    <usb-device vendor-id="6790" />
+    <!-- FTDI FT232 UART bridge: VID 0x0403 (1027). -->
+    <usb-device vendor-id="1027" />
+</resources>
