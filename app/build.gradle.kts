@@ -28,10 +28,21 @@ android {
 
     signingConfigs {
         create("valkyrie") {
-            storeFile = file("C:/Users/stone/android-build-tools/valkyrie-release.keystore")
-            storePassword = "valkyrie2025"
-            keyAlias = "valkyrie"
-            keyPassword = "valkyrie2025"
+            // Release signing credentials are NOT stored in the repo. Supply them via Gradle
+            // properties (e.g. in ~/.gradle/gradle.properties, outside the project tree) or
+            // environment variables:
+            //   valkyrieStoreFile     / VALKYRIE_STORE_FILE      (path to the .keystore)
+            //   valkyrieStorePassword / VALKYRIE_STORE_PASSWORD
+            //   valkyrieKeyAlias      / VALKYRIE_KEY_ALIAS
+            //   valkyrieKeyPassword   / VALKYRIE_KEY_PASSWORD
+            // With none set, only the debug-signed `personal`/`debug` builds work; `release`
+            // signing is skipped.
+            fun cred(prop: String, env: String): String? =
+                (findProperty(prop) as String?) ?: System.getenv(env)
+            cred("valkyrieStoreFile", "VALKYRIE_STORE_FILE")?.let { storeFile = file(it) }
+            cred("valkyrieStorePassword", "VALKYRIE_STORE_PASSWORD")?.let { storePassword = it }
+            cred("valkyrieKeyAlias", "VALKYRIE_KEY_ALIAS")?.let { keyAlias = it }
+            cred("valkyrieKeyPassword", "VALKYRIE_KEY_PASSWORD")?.let { keyPassword = it }
         }
     }
     buildTypes {
