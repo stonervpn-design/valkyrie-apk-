@@ -58,7 +58,7 @@ internal val MF_DICT = listOf(
     "96A301BCE267",
 ).map { h -> ByteArray(6) { ((h.substring(it * 2, it * 2 + 2)).toInt(16)).toByte() } }
 
-private enum class CV { MENU, INFO, IDENTIFY, DUMP, SLOTS, EMULATE, CLONE, ATTACK, EMV, TESTSET, LFEMU, RFUZZ }
+private enum class CV { MENU, INFO, IDENTIFY, DUMP, SLOTS, EMULATE, CLONE, ATTACK, HITAG2, EMV, TESTSET, LFEMU, RFUZZ }
 
 @Composable
 fun ChameleonScreen(onClose: () -> Unit) {
@@ -120,6 +120,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
             CV.EMULATE -> EmulateView(cham)
             CV.CLONE -> CloneView(cham)
             CV.ATTACK -> AttackView(cham)
+            CV.HITAG2 -> Hitag2View(cham)
             CV.EMV -> EmvView(cham)
             CV.TESTSET -> TestsetView(cham)
             CV.LFEMU -> LfEmuView(cham)
@@ -137,6 +138,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
         Triple(CV.EMULATE, "Emulate", "load a read card into a slot"),
         Triple(CV.CLONE, "Clone / Write", "EM410x→T5577 · UID→magic · gen1a/gen2"),
         Triple(CV.ATTACK, "Attacks", "dictionary · mfkey32 · darkside"),
+        Triple(CV.HITAG2, "Hitag2 (125 kHz immobiliser)", "read · emulate+capture · on-device crack"),
         Triple(CV.EMV, "EMV bank card", "read PAN · expiry · AIDs · txn log"),
         Triple(CV.TESTSET, "Load test set", "program 8 slots with sample tags"),
         Triple(CV.LFEMU, "LF EM4100 emulate", "present an EM410x ID to a reader"),
@@ -194,7 +196,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
             }
             Text("Present a card or key fob to the ChameleonUltra. It sweeps every HF + LF chip type it supports.",
                 color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 10.sp, lineHeight = 14.sp)
-            if (lines.isEmpty() && !busy) Text("Nothing found. 125 kHz crypto immobilizers (Hitag2/Megamos) and the Sub-GHz remote are outside this device.",
+            if (lines.isEmpty() && !busy) Text("Nothing found on the HF/LF sweep. For a 125 kHz Hitag2 immobiliser transponder use the dedicated Hitag2 screen (read / crack). Megamos and the Sub-GHz remote are still outside this device.",
                 color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 11.sp, lineHeight = 15.sp)
             for (l in lines) Text(l, color = Valkyrie.amber, fontFamily = ValkyrieMono, fontSize = 12.sp, lineHeight = 16.sp)
             ActionButton(if (busy) "SCANNING…" else "SCAN AGAIN", enabled = !busy) { run() }
@@ -361,6 +363,87 @@ fun ChameleonScreen(onClose: () -> Unit) {
             }
             ActionButton("HF sniff (5 s reader↔card trace)", enabled = !busy) { busy = true; status = "Sniffing…"; scope.launch { hfSniff(cham, { status = it }, { busy = false }) } }
             Text("Nonces, keys, PWDs and traces are saved under Android/data/com.valkyrie.companion/files/chameleon/.",
+                color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp)
+        }
+    }
+}
+
+@Composable private fun HexField(label: String, value: String, maxLen: Int, onChange: (String) -> Unit) {
+    androidx.compose.material3.OutlinedTextField(
+        value = value,
+        onValueChange = { onChange(it.filter { c -> c.isDigit() || c in 'a'..'f' || c in 'A'..'F' }.take(maxLen)) },
+        singleLine = true, label = { Text(label, color = Valkyrie.muted, fontFamily = ValkyrieMono) },
+        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = ValkyrieMono, fontSize = 15.sp),
+        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Valkyrie.fg, unfocusedTextColor = Valkyrie.fg, focusedBorderColor = Valkyrie.amber,
+            unfocusedBorderColor = Valkyrie.line, cursorColor = Valkyrie.amber, focusedContainerColor = Valkyrie.surface, unfocusedContainerColor = Valkyrie.surface),
+    )
+}
+
+private fun hexBytes(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+
+@Composable private fun Hitag2View(cham: ChameleonBle) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Hitag2 (125 kHz crypto transponder). Present a tag to the antenna for the reads/crack, or emulate to capture reader auths.") }
+    val lines = remember { mutableStateListOf<String>() }
+    var pwd by remember { mutableStateOf("") }
+    var key by remember { mutableStateOf("") }
+    var nrar by remember { mutableStateOf("") }
+    var uid by remember { mutableStateOf("11223344") }
+    fun go(block: suspend () -> Unit) { if (busy) return; busy = true; scope.launch { block(); busy = false } }
+
+    ValkyrieCard(border = Valkyrie.violet.copy(alpha = 0.42f)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Eyebrow("Hitag2 · 125 kHz"); Spacer(Modifier.weight(1f)); if (busy) Pill("Working", Valkyrie.warn, Valkyrie.amberDim, dot = true)
+            }
+            Text(status, color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 11.sp, lineHeight = 15.sp)
+            for (l in lines) Text(l, color = Valkyrie.amber, fontFamily = ValkyrieMono, fontSize = 12.sp, lineHeight = 16.sp)
+
+            Eyebrow("On-device crack (no key needed)")
+            Text("Replay one eavesdropped 8-byte {nR}{aR}; the device brute-forces the read and dumps all 8 pages incl. the tag password.",
+                color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp)
+            HexField("{nR}{aR} (16 hex)", nrar, 16) { nrar = it }
+            ActionButton(if (busy) "…" else "CRACK (replay {nR}{aR})", enabled = !busy && nrar.length == 16) {
+                lines.clear(); status = "Cracking…"; go { hitag2Crack(cham, hexBytes(nrar), { lines.add(it) }, { status = it }, {}) }
+            }
+
+            Spacer(Modifier.height(2.dp))
+            Eyebrow("Emulate + capture {nR}{aR} → PC (ht2crack5)")
+            HexField("Emulated UID (8 hex)", uid, 8) { uid = it }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    ActionButton("1· ARM (emulate)", enabled = !busy && uid.length == 8) {
+                        lines.clear(); status = "Arming Hitag2 emulation…"
+                        val pages = ByteArray(32); System.arraycopy(hexBytes(uid), 0, pages, 0, 4)
+                        go { hitag2EmulateForCapture(cham, pages, { status = it }, {}) }
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    ActionButton("2· COLLECT nonces", enabled = !busy) {
+                        status = "Reading captured nonces…"; go { hitag2ReadNonces(cham, { lines.add(it) }, { status = it }) }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(2.dp))
+            Eyebrow("Read (tag on antenna)")
+            Text("Reader-side RF timing is first-cut in firmware — live reads may be flaky; emulate+capture is the dependable path.",
+                color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp)
+            HexField("Password mode — reader pwd (8 hex)", pwd, 8) { pwd = it }
+            ActionButton(if (busy) "…" else "PASSWORD READ", enabled = !busy && pwd.length == 8) {
+                lines.clear(); status = "Reading…"; go { hitag2ReadPassword(cham, hexBytes(pwd), { lines.add(it) }, { status = it }, {}) }
+            }
+            HexField("Crypto mode — known key (12 hex)", key, 12) { key = it }
+            ActionButton(if (busy) "…" else "CRYPTO READ (known key)", enabled = !busy && key.length == 12) {
+                lines.clear(); status = "Reading…"; go { hitag2CryptoRead(cham, hexBytes(key), { lines.add(it) }, { status = it }, {}) }
+            }
+            ActionButton("Raw edge capture (timing debug)", enabled = !busy) {
+                lines.clear(); status = "Capturing…"; go { hitag2RawCapture(cham, true, { lines.add(it) }, { status = it }, {}) }
+            }
+            Text("Dumps, nonces and cracks save under Android/data/com.valkyrie.companion/files/chameleon/.",
                 color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp)
         }
     }

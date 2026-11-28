@@ -66,6 +66,12 @@ object ChameleonProto {
     const val LF_T55XX_READ = 3017
     const val LF_SNIFF = 3031
     const val LF_SEARCH = 3033
+    // --- Hitag2 (125 kHz crypto immobiliser). Reader + on-device crack; status LF_TAG_OK on success. ---
+    const val LF_HITAG2_READ = 3034        // req 4s password -> 32s (8 pages) | fail(u8 stage,u8 att,4s uid)
+    const val LF_HITAG2_CRYPTO_READ = 3045 // req 6s key -> 32s pages | fail(u8 stage,u8 att,4s uid)
+    const val LF_HITAG2_RAW_CAPTURE = 3046 // req u8 both_edges -> u32le gap, u8 hfclk, u8 n, n*u8 intervals
+    const val LF_HITAG2_CRACK = 3047       // req 8s {nR}{aR} -> 32s pages | fail(u8 crack_status,4s uid)
+    const val LF_HITAG2_GEN_NONCES = 3048  // req 6s key + u8 count(1..32) -> u8 answered
     // --- Ultralight-C 3DES auth ---
     const val MF0_ULC_AUTH = 2018
     const val MF0_ULC_READ = 2019
@@ -80,6 +86,11 @@ object ChameleonProto {
     const val IDTECK_SET_EMU_ID = 5012;  const val IDTECK_GET_EMU_ID = 5013
     const val INDALA_SET_EMU_ID = 5014;  const val INDALA_GET_EMU_ID = 5015
     const val FDXB_SET_EMU_ID = 5016;    const val FDXB_GET_EMU_ID = 5017
+    // Hitag2 emulation: set/get the 8 emulated pages, and read/clear the {nR}{aR} captured from readers.
+    const val HITAG2_SET_EMU_ID = 5018   // req 32s (8 pages): p0 UID, p1 reader pwd, p2 key-hi, p3 config+pwd, p4..7 data
+    const val HITAG2_GET_EMU_ID = 5019   // resp 32s pages
+    const val HITAG2_GET_NONCES = 5020   // resp u8 n + n*8s {nR}{aR}
+    const val HITAG2_CLEAR_NONCES = 5021
     // --- standalone mode control (arm/trigger the Chameleon's on-device modes from the app) ---
     const val STANDALONE_GET_MODE = 7000; const val STANDALONE_SET_MODE = 7001
     const val STANDALONE_GET_AVAILABLE = 7011; const val STANDALONE_TRIGGER = 7006
@@ -101,7 +112,8 @@ object ChameleonProto {
     // status
     const val STATUS_SUCCESS = 0x68
     const val STATUS_HF_OK = 0x00         // HF14A scan found a tag
-    const val STATUS_LF_OK = 0x40         // LF scan found a tag
+    const val STATUS_LF_OK = 0x40         // LF scan found a tag (also Hitag2 read/crack success)
+    const val STATUS_LF_NO_FOUND = 0x41   // LF tag not found / Hitag2 session failed
 
     // device mode / sense / key type
     const val MODE_READER = 1
@@ -113,6 +125,7 @@ object ChameleonProto {
     // PRNG class (MF1_DETECT_PRNG)
     const val PRNG_STATIC = 0; const val PRNG_WEAK = 1; const val PRNG_HARD = 2
     // tag types
+    const val TT_HITAG2 = 400
     const val TT_EM410X = 100
     const val TT_MIFARE_MINI = 1000; const val TT_MIFARE_1K = 1001; const val TT_MIFARE_2K = 1002; const val TT_MIFARE_4K = 1003
     const val TT_NTAG_213 = 1100; const val TT_NTAG_215 = 1101; const val TT_NTAG_216 = 1102; const val TT_ULTRALIGHT = 1103
@@ -264,11 +277,40 @@ object ChameleonProto {
     class Em4x05(val config: Long, val uid: Long, val uidHi: Long, val is4x69: Boolean)
     fun parseEm4x05(d: ByteArray): Em4x05? = if (d.size < 13) null else Em4x05(getU32(d, 0), getU32(d, 4), getU32(d, 8), d[12].toInt() != 0)
 
+    // ---- Hitag2 builders + parsers ----
+    fun hitag2Read(password4: ByteArray) = password4.copyOf(4)
+    fun hitag2CryptoRead(key6: ByteArray) = key6.copyOf(6)
+    fun hitag2Crack(nrar8: ByteArray) = nrar8.copyOf(8)
+    fun hitag2GenNonces(key6: ByteArray, count: Int) = key6.copyOf(6) + byteArrayOf(count.toByte())
+    fun hitag2RawCapture(bothEdges: Boolean) = byteArrayOf(if (bothEdges) 1 else 0)
+    fun hitag2SetEmuId(pages32: ByteArray) = pages32.copyOf(32)
+
+    /** 8 pages x 4 bytes from a successful read / crypto_read / crack (status LF_TAG_OK). */
+    fun parseHitag2Pages(d: ByteArray): Array<ByteArray>? =
+        if (d.size < 32) null else Array(8) { d.copyOfRange(it * 4, it * 4 + 4) }
+    /** On a failed read/crypto_read: (stage, attempts, uid4) if the device reported it, else null. */
+    class Hitag2Fail(val stage: Int, val attempts: Int, val uid: ByteArray)
+    fun parseHitag2ReadFail(d: ByteArray): Hitag2Fail? =
+        if (d.size < 6) null else Hitag2Fail(d[0].toInt() and 0xFF, d[1].toInt() and 0xFF, d.copyOfRange(2, 6))
+    /** On a failed crack: (crack_status, uid4) if reported, else null. */
+    class Hitag2CrackFail(val status: Int, val uid: ByteArray)
+    fun parseHitag2CrackFail(d: ByteArray): Hitag2CrackFail? =
+        if (d.size < 5) null else Hitag2CrackFail(d[0].toInt() and 0xFF, d.copyOfRange(1, 5))
+    /** Captured {nR}{aR} pairs (8 bytes each) from HITAG2_GET_NONCES. */
+    fun parseHitag2Nonces(d: ByteArray): List<ByteArray> {
+        if (d.isEmpty()) return emptyList()
+        val n = d[0].toInt() and 0xFF
+        val out = ArrayList<ByteArray>(n)
+        var i = 1
+        while (out.size < n && i + 8 <= d.size) { out.add(d.copyOfRange(i, i + 8)); i += 8 }
+        return out
+    }
+
     fun tagName(tt: Int): String = when (tt) {
         0 -> "—"
         100, 101, 102, 103, 104 -> "EM410x"
         150 -> "PAC"; 170 -> "Viking"; 180 -> "Jablotron"
-        200 -> "HID Prox"; 201 -> "ioProx"; 310 -> "IDTECK"
+        200 -> "HID Prox"; 201 -> "ioProx"; 310 -> "IDTECK"; 400 -> "Hitag2"
         1000 -> "MIFARE Mini"; 1001 -> "MIFARE 1K"; 1002 -> "MIFARE 2K"; 1003 -> "MIFARE 4K"
         1100 -> "NTAG213"; 1101 -> "NTAG215"; 1102 -> "NTAG216"
         1103, 1104, 1105, 1106 -> "Ultralight"; 1107 -> "NTAG210"; 1108 -> "NTAG212"
