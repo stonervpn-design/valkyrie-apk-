@@ -19,6 +19,30 @@ package com.valkyrie.companion
 private const val HITAG2_RW_TIMEOUT = 12_000L
 private const val HITAG2_CRACK_TIMEOUT = 30_000L
 
+/** UID (page0) as a 32-bit big-endian value. */
+fun hitag2UidFromPages(pages: Array<ByteArray>): Long {
+    if (pages.isEmpty() || pages[0].size < 4) return 0L
+    val p = pages[0]
+    return ((p[0].toLong() and 0xFF) shl 24) or ((p[1].toLong() and 0xFF) shl 16) or
+        ((p[2].toLong() and 0xFF) shl 8) or (p[3].toLong() and 0xFF)
+}
+
+/**
+ * Candidate 48-bit Hitag2 key from a page dump: page4 (KEYLOW, 4 bytes) ++ page5[0..1]
+ * (KEYHIGH, 2 bytes). Returns null if there are <6 pages or the key pages read back
+ * protected (all 0x00 or all 0xFF) — i.e. not actually recoverable from a dump.
+ * Byte order is the documented default; it (and KeyConvert) are UNVERIFIED until a
+ * real-fob round-trip.
+ */
+fun hitag2KeyFromPages(pages: Array<ByteArray>): ByteArray? {
+    if (pages.size < 6 || pages[4].size < 4 || pages[5].size < 2) return null
+    val key = byteArrayOf(
+        pages[4][0], pages[4][1], pages[4][2], pages[4][3], pages[5][0], pages[5][1],
+    )
+    if (key.all { it.toInt() == 0 } || key.all { it.toInt() and 0xFF == 0xFF }) return null
+    return key
+}
+
 private fun hex(b: ByteArray) = ChameleonProto.hex(b)
 
 private suspend fun tagMode(c: ChameleonBle) {
@@ -41,13 +65,13 @@ private fun printPages(pages: Array<ByteArray>, onLine: (String) -> Unit, save: 
 }
 
 /** Password-mode read: send the reader password, dump all 8 pages if the tag accepts it. */
-suspend fun hitag2ReadPassword(c: ChameleonBle, password4: ByteArray, onLine: (String) -> Unit, onStatus: (String) -> Unit, onDone: () -> Unit) {
+suspend fun hitag2ReadPassword(c: ChameleonBle, password4: ByteArray, onLine: (String) -> Unit, onStatus: (String) -> Unit, onDone: () -> Unit, onPages: (Array<ByteArray>) -> Unit = {}) {
     readerMode(c)
     onStatus("Hitag2 password read…")
     val (st, d) = c.cmd(ChameleonProto.LF_HITAG2_READ, ChameleonProto.hitag2Read(password4), HITAG2_RW_TIMEOUT)
     if (st == ChameleonProto.STATUS_LF_OK && d != null) {
         val pages = ChameleonProto.parseHitag2Pages(d)
-        if (pages != null) { printPages(pages, onLine, "hitag2_dump.txt"); onStatus("Read OK — 8 pages dumped (saved).") }
+        if (pages != null) { printPages(pages, onLine, "hitag2_dump.txt"); onPages(pages); onStatus("Read OK — 8 pages dumped (saved).") }
         else onStatus("Read OK but short payload (${d.size}B).")
     } else {
         val f = d?.let { ChameleonProto.parseHitag2ReadFail(it) }
@@ -58,13 +82,13 @@ suspend fun hitag2ReadPassword(c: ChameleonBle, password4: ByteArray, onLine: (S
 }
 
 /** Crypto-mode read with a KNOWN 6-byte key (no key recovery). */
-suspend fun hitag2CryptoRead(c: ChameleonBle, key6: ByteArray, onLine: (String) -> Unit, onStatus: (String) -> Unit, onDone: () -> Unit) {
+suspend fun hitag2CryptoRead(c: ChameleonBle, key6: ByteArray, onLine: (String) -> Unit, onStatus: (String) -> Unit, onDone: () -> Unit, onPages: (Array<ByteArray>) -> Unit = {}) {
     readerMode(c)
     onStatus("Hitag2 crypto read (known key)…")
     val (st, d) = c.cmd(ChameleonProto.LF_HITAG2_CRYPTO_READ, ChameleonProto.hitag2CryptoRead(key6), HITAG2_RW_TIMEOUT)
     if (st == ChameleonProto.STATUS_LF_OK && d != null) {
         val pages = ChameleonProto.parseHitag2Pages(d)
-        if (pages != null) { printPages(pages, onLine, "hitag2_dump.txt"); onStatus("Crypto read OK — 8 pages dumped (saved).") }
+        if (pages != null) { printPages(pages, onLine, "hitag2_dump.txt"); onPages(pages); onStatus("Crypto read OK — 8 pages dumped (saved).") }
         else onStatus("Read OK but short payload (${d.size}B).")
     } else {
         val f = d?.let { ChameleonProto.parseHitag2ReadFail(it) }
@@ -78,14 +102,14 @@ suspend fun hitag2CryptoRead(c: ChameleonBle, key6: ByteArray, onLine: (String) 
  * On-device malleability crack ("Gone in 360 Seconds" §5.1): replay one captured 8-byte {nR}{aR}
  * against the (unknown-key, crypto-mode) tag on the antenna and dump all 8 pages.
  */
-suspend fun hitag2Crack(c: ChameleonBle, nrar8: ByteArray, onLine: (String) -> Unit, onStatus: (String) -> Unit, onDone: () -> Unit) {
+suspend fun hitag2Crack(c: ChameleonBle, nrar8: ByteArray, onLine: (String) -> Unit, onStatus: (String) -> Unit, onDone: () -> Unit, onPages: (Array<ByteArray>) -> Unit = {}) {
     if (nrar8.size != 8) { onStatus("Need an 8-byte {nR}{aR} pair."); onDone(); return }
     readerMode(c)
     onStatus("Hitag2 malleability crack (replaying {nR}{aR})…")
     val (st, d) = c.cmd(ChameleonProto.LF_HITAG2_CRACK, ChameleonProto.hitag2Crack(nrar8), HITAG2_CRACK_TIMEOUT)
     if (st == ChameleonProto.STATUS_LF_OK && d != null) {
         val pages = ChameleonProto.parseHitag2Pages(d)
-        if (pages != null) { printPages(pages, onLine, "hitag2_crack.txt"); onStatus("Crack OK — pages recovered (incl. tag password in page3, saved).") }
+        if (pages != null) { printPages(pages, onLine, "hitag2_crack.txt"); onPages(pages); onStatus("Crack OK — pages recovered (incl. tag password in page3, saved).") }
         else onStatus("Crack OK but short payload (${d.size}B).")
     } else {
         val f = d?.let { ChameleonProto.parseHitag2CrackFail(it) }

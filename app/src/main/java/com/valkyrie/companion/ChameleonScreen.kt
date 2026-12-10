@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -392,6 +393,8 @@ private fun hexBytes(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, 
     var key by remember { mutableStateOf("") }
     var nrar by remember { mutableStateOf("") }
     var uid by remember { mutableStateOf("11223344") }
+    var dumpPages by remember { mutableStateOf<Array<ByteArray>?>(null) }
+    val fle = (LocalContext.current.applicationContext as ValkyrieApplication).ble
     fun go(block: suspend () -> Unit) { if (busy) return; busy = true; scope.launch { block(); busy = false } }
 
     ValkyrieCard(border = Valkyrie.violet.copy(alpha = 0.42f)) {
@@ -402,12 +405,29 @@ private fun hexBytes(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, 
             Text(status, color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 11.sp, lineHeight = 15.sp)
             for (l in lines) Text(l, color = Valkyrie.amber, fontFamily = ValkyrieMono, fontSize = 12.sp, lineHeight = 16.sp)
 
+            dumpPages?.let { hitag2KeyFromPages(it) }?.let { candidate ->
+                val duid = hitag2UidFromPages(dumpPages!!)
+                val connected = fle.conn == Conn.CONNECTED
+                Spacer(Modifier.height(2.dp))
+                Eyebrow("→ Auto-apply to Flipper fob (Fiat V1)")
+                Text("Key pages read back non-protected. Open Fiat V1 ▸ \"Chameleon Ultra Key\" on the Flipper FIRST, then send. Key mapping is UNVERIFIED until round-tripped against the car.",
+                    color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp)
+                ActionButton(
+                    if (connected) "SEND TO FLIPPER · UID %08X (unverified)".format(duid) else "Flipper not connected",
+                    enabled = connected,
+                ) {
+                    val sent = fle.sendSetFob(duid, 0x01, KeyConvert.pm3Hitag2ToFiat(candidate))
+                    status = if (sent) "Key sent. If the Flipper is on Fiat V1 ▸ Chameleon Ultra Key, it applies + emulates now."
+                             else "Flipper not connected — pair it over BLE and retry."
+                }
+            }
+
             Eyebrow("On-device crack (no key needed)")
             Text("Replay one eavesdropped 8-byte {nR}{aR}; the device brute-forces the read and dumps all 8 pages incl. the tag password.",
                 color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp)
             HexField("{nR}{aR} (16 hex)", nrar, 16) { nrar = it }
             ActionButton(if (busy) "…" else "CRACK (replay {nR}{aR})", enabled = !busy && nrar.length == 16) {
-                lines.clear(); status = "Cracking…"; go { hitag2Crack(cham, hexBytes(nrar), { lines.add(it) }, { status = it }, {}) }
+                lines.clear(); dumpPages = null; status = "Cracking…"; go { hitag2Crack(cham, hexBytes(nrar), { lines.add(it) }, { status = it }, {}, { dumpPages = it }) }
             }
 
             Spacer(Modifier.height(2.dp))
@@ -434,11 +454,11 @@ private fun hexBytes(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, 
                 color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp)
             HexField("Password mode — reader pwd (8 hex)", pwd, 8) { pwd = it }
             ActionButton(if (busy) "…" else "PASSWORD READ", enabled = !busy && pwd.length == 8) {
-                lines.clear(); status = "Reading…"; go { hitag2ReadPassword(cham, hexBytes(pwd), { lines.add(it) }, { status = it }, {}) }
+                lines.clear(); dumpPages = null; status = "Reading…"; go { hitag2ReadPassword(cham, hexBytes(pwd), { lines.add(it) }, { status = it }, {}, { dumpPages = it }) }
             }
             HexField("Crypto mode — known key (12 hex)", key, 12) { key = it }
             ActionButton(if (busy) "…" else "CRYPTO READ (known key)", enabled = !busy && key.length == 12) {
-                lines.clear(); status = "Reading…"; go { hitag2CryptoRead(cham, hexBytes(key), { lines.add(it) }, { status = it }, {}) }
+                lines.clear(); dumpPages = null; status = "Reading…"; go { hitag2CryptoRead(cham, hexBytes(key), { lines.add(it) }, { status = it }, {}, { dumpPages = it }) }
             }
             ActionButton("Raw edge capture (timing debug)", enabled = !busy) {
                 lines.clear(); status = "Capturing…"; go { hitag2RawCapture(cham, true, { lines.add(it) }, { status = it }, {}) }
