@@ -394,6 +394,7 @@ private fun hexBytes(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, 
     var nrar by remember { mutableStateOf("") }
     var uid by remember { mutableStateOf("11223344") }
     var dumpPages by remember { mutableStateOf<Array<ByteArray>?>(null) }
+    var ident by remember { mutableStateOf<LfIdentifyResult?>(null) }
     val fle = (LocalContext.current.applicationContext as ValkyrieApplication).ble
     fun go(block: suspend () -> Unit) { if (busy) return; busy = true; scope.launch { block(); busy = false } }
 
@@ -404,6 +405,21 @@ private fun hexBytes(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, 
             }
             Text(status, color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 11.sp, lineHeight = 15.sp)
             for (l in lines) Text(l, color = Valkyrie.amber, fontFamily = ValkyrieMono, fontSize = 12.sp, lineHeight = 16.sp)
+
+            Eyebrow("Identify transponder (what is this?)")
+            Text("Fingerprints the tag and names the family. Only Hitag2 is clonable by reading — a 2023+ Hyundai/Kia smart key (Hitag-AES / ID47) is AES-class and is NOT. Run this before trying to read or clone.",
+                color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp)
+            ActionButton(if (busy) "…" else "IDENTIFY LF TAG", enabled = !busy) {
+                lines.clear(); ident = null; dumpPages = null; status = "Identifying…"
+                go { ident = lfIdentify(cham) { status = it } }
+            }
+            ident?.let { r ->
+                val col = if (r.clonable) Valkyrie.live else Valkyrie.crit
+                Text("${r.family.label} · ${r.confidence}% · ${r.freqKhz} kHz", color = col, fontFamily = ValkyrieMono, fontSize = 12.sp, lineHeight = 16.sp)
+                Text(r.verdict, color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 10.sp, lineHeight = 14.sp)
+                Text("raw signature (Tc): ${r.signatureHex()}", color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp)
+            }
+            Spacer(Modifier.height(2.dp))
 
             dumpPages?.let { hitag2KeyFromPages(it) }?.let { candidate ->
                 val duid = hitag2UidFromPages(dumpPages!!)

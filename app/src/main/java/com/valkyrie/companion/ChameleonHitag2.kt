@@ -187,3 +187,22 @@ suspend fun hitag2RawCapture(c: ChameleonBle, bothEdges: Boolean, onLine: (Strin
     } else onStatus("Raw capture failed / no edges (status ${"%02X".format(st)}).")
     onDone()
 }
+
+/**
+ * Identify-only: fingerprint whatever LF transponder is on the antenna and
+ * return the family + honest clone verdict ([LfIdentify]). Does NOT read,
+ * clone, or recover any key — it exists so the clone decision is made against
+ * a known chip. Returns null if the device didn't answer the command.
+ */
+suspend fun lfIdentify(c: ChameleonBle, onStatus: (String) -> Unit): LfIdentifyResult? {
+    readerMode(c)
+    onStatus("Identifying LF tag…")
+    val (st, d) = c.cmd(ChameleonProto.LF_IDENTIFY, ByteArray(0), HITAG2_RW_TIMEOUT)
+    if (st != ChameleonProto.STATUS_SUCCESS) {
+        onStatus("Identify failed (status ${"%02X".format(st)}).")
+        return null
+    }
+    val r = LfIdentify.parse(d)
+    onStatus("${r.family.label} · ${r.confidence}% · ${r.freqKhz} kHz")
+    return r
+}

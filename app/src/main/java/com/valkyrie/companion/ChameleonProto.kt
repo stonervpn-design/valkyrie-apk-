@@ -72,6 +72,7 @@ object ChameleonProto {
     const val LF_HITAG2_RAW_CAPTURE = 3046 // req u8 both_edges -> u32le gap, u8 hfclk, u8 n, n*u8 intervals
     const val LF_HITAG2_CRACK = 3047       // req 8s {nR}{aR} -> 32s pages | fail(u8 crack_status,4s uid)
     const val LF_HITAG2_GEN_NONCES = 3048  // req 6s key + u8 count(1..32) -> u8 answered
+    const val LF_IDENTIFY = 3049           // req none -> family(1) confidence(1) freq_khz(1) n_iv(1) iv[2*n BE]
     // --- Ultralight-C 3DES auth ---
     const val MF0_ULC_AUTH = 2018
     const val MF0_ULC_READ = 2019
