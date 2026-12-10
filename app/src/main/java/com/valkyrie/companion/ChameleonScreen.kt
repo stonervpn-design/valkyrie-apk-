@@ -410,7 +410,7 @@ private fun hexBytes(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, 
                 val connected = fle.conn == Conn.CONNECTED
                 Spacer(Modifier.height(2.dp))
                 Eyebrow("→ Auto-apply to Flipper fob (Fiat V1)")
-                Text("Key pages read back non-protected. Open Fiat V1 ▸ \"Chameleon Ultra Key\" on the Flipper FIRST, then send. Key mapping is UNVERIFIED until round-tripped against the car.",
+                Text("Key pages read back non-protected. Open Fiat V1 ▸ \"Chameleon Ultra Key\" on the Flipper FIRST, then send. Key mapping is UNVERIFIED until round-tripped against the car. A fob with no prior Sub-GHz capture is synthesised with its rolling counter at 0 — the car may ignore it until a resync (try pressing twice), or capture one frame first to seed the counter.",
                     color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp)
                 ActionButton(
                     if (connected) "SEND TO FLIPPER · UID %08X (unverified)".format(duid) else "Flipper not connected",
