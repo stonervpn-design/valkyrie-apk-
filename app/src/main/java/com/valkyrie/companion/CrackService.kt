@@ -54,7 +54,7 @@ class CrackService : Service() {
             val t0 = System.currentTimeMillis()
             val poller = Thread {
                 while (CrackState.running && !Thread.currentThread().isInterrupted) {
-                    if (NativeSolver.available)
+                    if (NativeSolver.available && !CrackState.phaseGpu)
                         CrackState.states = if (CrackState.phaseDict) NativeSolver.dictScanned() else NativeSolver.scanned()
                     CrackState.elapsed = ((System.currentTimeMillis() - t0) / 1000).toInt()
                     notifyProgress()
@@ -78,9 +78,29 @@ class CrackService : Service() {
                 }
             }
             var cloneRes: ByteArray? = null
+            var gpuUsed = false
             if (absKey == null && NativeSolver.available && !CrackState.cancelRequested) {
                 CrackState.phaseDict = false
-                cloneRes = NativeSolver.recover(uid.toInt(), btn, ctrl, hop, cores)
+                // GPU-first (opt-in via GpuHitag2.ENABLED): watchdog-chunked, thermal/battery-gated, each
+                // state crypto-verified on host. Default OFF — on tested mobile GPUs the CPU bitslice is
+                // far faster (see GpuHitag2.ENABLED). When off, the fast path is capped-dict + CPU.
+                if (GpuHitag2.ENABLED && GpuHitag2.available) {
+                    CrackState.phaseGpu = true
+                    cloneRes = GpuHitag2.recover(
+                        uid.toInt(), btn, ctrl, hop,
+                        { CrackState.cancelRequested },
+                        { scanned, _ -> CrackState.states = scanned },
+                    )
+                    CrackState.phaseGpu = false
+                    gpuUsed = cloneRes != null
+                }
+                // Fall back to the CPU bitslice ONLY when the GPU was UNUSABLE (no OpenCL / build / CL
+                // error / self-test fail) — never on a clean GPU miss (the GPU search is exhaustive and
+                // self-test-gated, so a trusted-GPU miss means the CPU would miss the same capture too).
+                if (cloneRes == null && !CrackState.cancelRequested &&
+                    (!GpuHitag2.ENABLED || !GpuHitag2.available || !GpuHitag2.lastGpuUsable)) {
+                    cloneRes = NativeSolver.recover(uid.toInt(), btn, ctrl, hop, cores)
+                }
             }
             val res = absKey ?: cloneRes
             val isAbs = absKey != null
@@ -107,7 +127,7 @@ class CrackService : Service() {
                 CrackState.predicted = CrackState.predictedCodes?.firstOrNull()?.second
                 CrackState.result = res
                 CrackState.absoluteKey = isAbs
-                CrackState.method = if (isAbs) "dictionary" else "bitslice"
+                CrackState.method = if (isAbs) "dictionary" else if (gpuUsed) "bitslice (GPU)" else "bitslice"
                 CrackState.done = true
                 HistoryStore.log(
                     "crack",

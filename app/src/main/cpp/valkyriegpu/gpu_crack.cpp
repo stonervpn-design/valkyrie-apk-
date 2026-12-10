@@ -17,6 +17,8 @@
 #include <vector>
 #include <mutex>
 #include <android/log.h>
+#include "../fiat_bridge.h"   // static-inline fb_check_state: cryptographically re-verifies every
+                              // GPU-emitted state, so a GPU bug can only MISS, never yield a wrong key.
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  "ValkyrieGpu", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "ValkyrieGpu", __VA_ARGS__)
@@ -98,6 +100,7 @@ static Cl g;
 
 // Shared across the WPA + PSA JNI entries (single cl context/queue/program/kernel instance).
 static std::mutex g_mutex;
+static bool init_context();
 static bool init_device();
 
 static const char* KERNEL_SRC = R"CLSRC(
@@ -294,7 +297,7 @@ static const uint32_t BF2K_H[4] = {0x4039C240u,0xEDA92CABu,0x4306C02Au,0x02192A0
 
 static bool init_psa() {
     if (gp.ready) return true;
-    if (!init_device()) return false; // reuses g.ctx/g.queue/g.device
+    if (!init_context()) return false; // context only — PSA builds its own kernel, not the WPA one
     cl_int err = 0;
     size_t len = strlen(PSA_KERNEL_SRC);
     gp.program = g.CreateProgramWithSource(g.ctx, 1, &PSA_KERNEL_SRC, &len, &err);
@@ -374,6 +377,359 @@ Java_com_valkyrie_companion_GpuPsaBackend_nativeScanChunk(
     return out;
 }
 
+// ================= Hitag2 "Hitag2Hell" guess-and-determine, GPU backend =================
+// OpenCL port of the proven CUDA kernel (keeloq-crack/h2crack_cuda.py) and CPU bitslice oracle
+// (../h2bitslice.c). 32-wide bitslice per work-item over ONE layer-0 candidate; 8 passes cover the
+// 256 init combinations. VALIDATED on a desktop GPU: ks=0xA79D82D0 emits 0xB43281238282,
+// ks=0xE1371615 emits 0x819ADF45C5A0. Emits every 48-bit post-init state consistent with the 32-bit
+// keystream; the host then runs fb_check_state (above) which re-derives + checks against all frames.
+static const char* HITAG2_KERNEL_SRC = R"CLSRC(
+// Hitag2 guess-and-determine state recovery — OpenCL, FACTORED for the mobile (Xclipse) compiler.
+// The filter (FC(FA,FB,FB,FB,FA)) and the 16-tap LFSR are pulled out into __attribute__((noinline))
+// functions taking the state by __private pointer. This compiles the hot logic ONCE instead of inlining
+// a huge boolean tree at ~31 sites, and keeps the 80-word state in private memory instead of forcing an
+// 80-value register live-range across the whole kernel — which is what made the online -O compile hang.
+// Correctness is identical to h2crack_cuda.py / h2bitslice.c (re-validated on desktop GPU).
+// Requires -cl-std=CL2.0 (for opencl_unroll_hint + generic/private pointer args).
+
+#pragma OPENCL EXTENSION cl_khr_global_int32_base_atomics : enable
+
+#define ONES  0xFFFFFFFFu
+#define ZEROS 0u
+#define SPLAT(bit) ((bit) ? ONES : ZEROS)
+#define KS(n) SPLAT((target >> (31u - (n))) & 1u)
+#define NOUNROLL __attribute__((opencl_unroll_hint(1)))
+
+inline uint fa(uint a, uint b, uint c, uint d) { return ~(((a|b)&c)^(a|d)^b); }
+inline uint fb(uint a, uint b, uint c, uint d) { return ~(((d|c)&(a^b))^(d|a|b)); }
+inline uint fc(uint a, uint b, uint c, uint d, uint e) {
+    return ~((((((c^e)|d)&a)^b)&(c^b))^(((d^e)|a)&((d^b)|c)));
+}
+
+// Hot path, compiled once (not inlined 31x). n = stage base index into s[].
+__attribute__((noinline))
+uint filt(__private const uint* s, uint n) {
+    return fc(fa(s[n+2],  s[n+3],  s[n+5],  s[n+6]),
+              fb(s[n+8],  s[n+12], s[n+14], s[n+15]),
+              fb(s[n+17], s[n+21], s[n+23], s[n+26]),
+              fb(s[n+28], s[n+29], s[n+31], s[n+33]),
+              fa(s[n+34], s[n+43], s[n+44], s[n+46]));
+}
+
+__attribute__((noinline))
+uint lfsr(__private const uint* s, uint i) {
+    return s[i]^s[i+2]^s[i+3]^s[i+6]^s[i+7]^s[i+8]^s[i+16]^
+           s[i+22]^s[i+23]^s[i+26]^s[i+30]^s[i+41]^s[i+42]^s[i+43]^s[i+46]^s[i+47];
+}
+
+__kernel void h2crack_bs(
+    __global const ulong* restrict cands, const uint n_cands,
+    const uint target, const uint pass_idx,
+    __global ulong* restrict found,
+    __global volatile uint* restrict found_cnt, const uint max_found,
+    const uint cand_offset)
+{
+    uint lid = get_global_id(0);
+    if (lid >= n_cands) return;
+    uint tid = lid + cand_offset;
+
+    ulong cand = cands[tid];
+    uint s[80];
+    for (int b = 0; b < 48; b++) s[b] = ((cand >> b) & 1UL) ? ONES : ZEROS;
+    for (int b = 48; b < 80; b++) s[b] = ZEROS;
+
+    uint base = pass_idx << 5;
+    s[4]=0xAAAAAAAAu; s[7]=0xCCCCCCCCu; s[9]=0xF0F0F0F0u; s[13]=0xFF00FF00u; s[16]=0xFFFF0000u;
+    s[18]=SPLAT((base>>5)&1u); s[22]=SPLAT((base>>6)&1u); s[24]=SPLAT((base>>7)&1u);
+
+    ulong inv_mask = (0xce0044c101cdUL >> 1) | (1UL << 47);
+
+    NOUNROLL for (uint i1 = 0; i1 < 128u; i1++) {
+        s[27]=SPLAT(i1&1u); s[30]=SPLAT((i1>>1)&1u); s[32]=SPLAT((i1>>2)&1u); s[35]=SPLAT((i1>>3)&1u);
+        s[45]=SPLAT((i1>>4)&1u); s[47]=SPLAT((i1>>5)&1u); s[48]=SPLAT((i1>>6)&1u);
+        uint sv = ~(filt(s,1) ^ KS(1)); if (sv == 0u) continue;
+
+        NOUNROLL for (uint i2 = 0; i2 < 32u; i2++) {
+            s[10]=SPLAT(i2&1u); s[19]=SPLAT((i2>>1)&1u); s[25]=SPLAT((i2>>2)&1u); s[36]=SPLAT((i2>>3)&1u); s[49]=SPLAT((i2>>4)&1u);
+            uint sv2 = sv & ~(filt(s,2) ^ KS(2)); if (sv2 == 0u) continue;
+            s[50] = lfsr(s, 2);
+
+            NOUNROLL for (uint i3 = 0; i3 < 8u; i3++) {
+                s[11]=SPLAT(i3&1u); s[20]=SPLAT((i3>>1)&1u); s[37]=SPLAT((i3>>2)&1u);
+                uint sv3 = sv2 & ~(filt(s,3) ^ KS(3)); if (sv3 == 0u) continue;
+                s[51]=lfsr(s,3); s[52]=lfsr(s,4); s[53]=lfsr(s,5); s[54]=lfsr(s,6); s[55]=lfsr(s,7);
+
+                NOUNROLL for (uint i4 = 0; i4 < 2u; i4++) {
+                 s[38]=SPLAT(i4); uint sv4 = sv3 & ~(filt(s,4) ^ KS(4)); if (sv4 == 0u) continue;
+                 NOUNROLL for (uint i5 = 0; i5 < 2u; i5++) {
+                  s[39]=SPLAT(i5); uint sv5 = sv4 & ~(filt(s,5) ^ KS(5)); if (sv5 == 0u) continue;
+                  NOUNROLL for (uint i6 = 0; i6 < 2u; i6++) {
+                   s[40]=SPLAT(i6); uint sv6 = sv5 & ~(filt(s,6) ^ KS(6)); if (sv6 == 0u) continue;
+                   NOUNROLL for (uint i7 = 0; i7 < 2u; i7++) {
+                    s[41]=SPLAT(i7); uint sv7 = sv6 & ~(filt(s,7) ^ KS(7)); if (sv7 == 0u) continue;
+                    NOUNROLL for (uint i8 = 0; i8 < 2u; i8++) {
+                     s[42]=SPLAT(i8); uint sv8 = sv7 & ~(filt(s,8) ^ KS(8)); if (sv8 == 0u) continue;
+                     sv8 &= ~(filt(s,9) ^ KS(9)); if (sv8 == 0u) continue;
+
+                     uint svR = sv8; s[56] = lfsr(s, 8);
+                     NOUNROLL for (uint st = 10u; st < 32u; st++) {
+                         s[48u + st - 2u] = lfsr(s, st - 2u);
+                         svR &= ~(filt(s, st) ^ KS(st));
+                         if (svR == 0u) break;
+                     }
+                     if (svR == 0u) continue;
+
+                     while (svR) {
+                         uint lane = popcount((svR & (0u - svR)) - 1u);
+                         svR &= svR - 1u;
+                         ulong lo = 0;
+                         for (int b = 0; b < 48; b++) lo |= (ulong)((s[b] >> lane) & 1u) << b;
+                         uint ext01 = ((s[48] >> lane) & 1u) | (((s[49] >> lane) & 1u) << 1);
+                         ulong s48 = (lo >> 2) | ((ulong)ext01 << 46);
+                         uint nb;
+                         nb = popcount(s48 & inv_mask) & 1u; s48 = ((s48 << 1) | (ulong)nb) & ((1UL<<48)-1);
+                         nb = popcount(s48 & inv_mask) & 1u; s48 = ((s48 << 1) | (ulong)nb) & ((1UL<<48)-1);
+                         uint idx = atomic_add(found_cnt, 1u);
+                         if (idx < max_found) found[idx] = s48;
+                     }
+                    }}}}} // i8..i4
+            } // i3
+        } // i2
+    } // i1
+}
+)CLSRC";
+
+static const uint32_t H2_MAX_FOUND = 1u << 18;          // same cap the CUDA ref uses
+static const uint64_t H2_EXPAND_MASK = 0x5806b4a2d16cUL; // layer-0 bit placement (== h2bitslice.c)
+
+struct ClHitag {
+    cl_program program = nullptr;
+    cl_kernel  kernel  = nullptr;
+    cl_mem d_cands = nullptr, d_found = nullptr, d_cnt = nullptr;
+    uint32_t n_cands = 0, target = 0;
+    bool ready = false;
+};
+static ClHitag gh;
+
+// layer-0 helpers — MUST match ../h2bitslice.c expand() + f() exactly.
+static uint64_t h2_expand(uint64_t mask, uint64_t value) {
+    uint64_t fill = 0;
+    for (int bit = 0; bit < 48; bit++) { if (mask & 1) { fill |= (value & 1) << bit; value >>= 1; } mask >>= 1; }
+    return fill;
+}
+static int h2_f(uint64_t s) {
+    #define H2I4(a,b,c,d) ((int)((((s>>(a))&1)<<3)|(((s>>(b))&1)<<2)|(((s>>(c))&1)<<1)|((s>>(d))&1)))
+    int idx = (((0x3c65 >> H2I4(2,3,5,6)) & 1) << 4)
+            | (((0xee5  >> H2I4(8,12,14,15)) & 1) << 3)
+            | (((0xee5  >> H2I4(17,21,23,26)) & 1) << 2)
+            | (((0xee5  >> H2I4(28,29,31,33)) & 1) << 1)
+            | (((0x3c65 >> H2I4(34,43,44,46)) & 1));
+    #undef H2I4
+    return (0xdd3929b >> idx) & 1;
+}
+
+static bool init_hitag() {
+    if (gh.ready) return true;
+    if (!init_context()) return false;     // context only — do NOT compile the unused WPA kernel
+    cl_int err = 0;
+    size_t len = strlen(HITAG2_KERNEL_SRC);
+    gh.program = g.CreateProgramWithSource(g.ctx, 1, &HITAG2_KERNEL_SRC, &len, &err);
+    if (!gh.program || err != CL_SUCCESS) { LOGE("hitag CreateProgram %d", err); return false; }
+    // Optimization ON: the NOUNROLL hints in the kernel stop the compiler from exploding the search
+    // nest, so -O compiles in bounded time AND produces a fast kernel (vs -cl-opt-disable which built
+    // but ran ~20x too slow). If a device's compiler still chokes, this build fails -> CPU fallback.
+    // CL2.0: the opencl_unroll_hint attribute (NOUNROLL) requires OpenCL >= 2.0. Falls back to CPU if a
+    // device's driver can't build CL2.0.
+    err = g.BuildProgram(gh.program, 1, &g.device, "-cl-std=CL2.0", nullptr, nullptr);
+    if (err != CL_SUCCESS) {
+        char log[4096]; size_t ls = 0;
+        g.GetProgramBuildInfo(gh.program, g.device, CL_PROGRAM_BUILD_LOG, sizeof(log) - 1, log, &ls);
+        log[(ls < sizeof(log)) ? ls : sizeof(log) - 1] = 0;
+        LOGE("hitag BuildProgram %d: %s", err, log);
+        return false;
+    }
+    gh.kernel = g.CreateKernel(gh.program, "h2crack_bs", &err);
+    if (!gh.kernel || err != CL_SUCCESS) { LOGE("hitag CreateKernel %d", err); return false; }
+    gh.ready = true;
+    LOGI("Hitag2 OpenCL kernel ready");
+    return true;
+}
+
+static void hitag_free_buffers() {
+    if (g.ReleaseMemObject) {
+        if (gh.d_cands) g.ReleaseMemObject(gh.d_cands);
+        if (gh.d_found) g.ReleaseMemObject(gh.d_found);
+        if (gh.d_cnt)   g.ReleaseMemObject(gh.d_cnt);
+    }
+    gh.d_cands = gh.d_found = gh.d_cnt = nullptr;
+    gh.n_cands = 0;
+}
+
+// Build the layer-0 candidate set for `ks`, upload it resident, zero the found buffer.
+// Returns the candidate count (grid size the caller chunks over), or -1 on failure.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_valkyrie_companion_GpuHitag2_nativeHitagPrepare(JNIEnv*, jobject, jint ks) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    if (!init_hitag()) return -1;
+    hitag_free_buffers();
+
+    uint32_t target = (uint32_t)ks;
+    uint32_t want = (target >> 31) & 1u;
+    std::vector<uint64_t> cands;
+    cands.reserve(1u << 19);
+    for (uint32_t i0 = 0; i0 < (1u << 20); i0++) {
+        uint64_t st = h2_expand(H2_EXPAND_MASK, i0);
+        if ((uint32_t)h2_f(st) == want) cands.push_back(st);
+    }
+    if (cands.empty()) return 0;
+
+    cl_int err = 0;
+    gh.d_cands = g.CreateBuffer(g.ctx, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR,
+                                cands.size() * sizeof(uint64_t), cands.data(), &err);
+    gh.d_found = g.CreateBuffer(g.ctx, CL_MEM_READ_WRITE, (size_t)H2_MAX_FOUND * sizeof(uint64_t), nullptr, &err);
+    uint32_t zero = 0;
+    gh.d_cnt = g.CreateBuffer(g.ctx, CL_MEM_READ_WRITE | CL_MEM_COPY_HOST_PTR, sizeof(uint32_t), &zero, &err);
+    if (!gh.d_cands || !gh.d_found || !gh.d_cnt) { LOGE("hitag CreateBuffer %d", err); hitag_free_buffers(); return -1; }
+
+    gh.n_cands = (uint32_t)cands.size();
+    gh.target = target;
+    return (jint)gh.n_cands;
+}
+
+// Enqueue ONE watchdog-safe dispatch over cands[start, start+count) for this bitslice pass.
+// found[]/found_cnt accumulate across passes+chunks. Returns found_cnt so far, or -1 on CL error.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_valkyrie_companion_GpuHitag2_nativeHitagScanChunk(
+        JNIEnv*, jobject, jint passIdx, jint start, jint count) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    if (!gh.ready || !gh.d_cands || count <= 0) return -1;
+
+    uint32_t u_n = (uint32_t)count, u_pass = (uint32_t)passIdx, u_off = (uint32_t)start,
+             u_max = H2_MAX_FOUND, u_tgt = gh.target;
+    g.SetKernelArg(gh.kernel, 0, sizeof(cl_mem), &gh.d_cands);
+    g.SetKernelArg(gh.kernel, 1, sizeof(uint32_t), &u_n);
+    g.SetKernelArg(gh.kernel, 2, sizeof(uint32_t), &u_tgt);
+    g.SetKernelArg(gh.kernel, 3, sizeof(uint32_t), &u_pass);
+    g.SetKernelArg(gh.kernel, 4, sizeof(cl_mem), &gh.d_found);
+    g.SetKernelArg(gh.kernel, 5, sizeof(cl_mem), &gh.d_cnt);
+    g.SetKernelArg(gh.kernel, 6, sizeof(uint32_t), &u_max);
+    g.SetKernelArg(gh.kernel, 7, sizeof(uint32_t), &u_off);
+
+    size_t global = ((size_t)count + 63) / 64 * 64;   // pad to 64; extra items early-return
+    cl_int err = g.EnqueueNDRangeKernel(g.queue, gh.kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr);
+    if (err != CL_SUCCESS) { LOGE("hitag Enqueue %d", err); return -1; }
+    if (g.Finish(g.queue) != CL_SUCCESS) { LOGE("hitag Finish"); return -1; }
+    uint32_t cnt = 0;
+    if (g.EnqueueReadBuffer(g.queue, gh.d_cnt, CL_TRUE, 0, sizeof(cnt), &cnt, 0, nullptr, nullptr) != CL_SUCCESS)
+        return -1;
+    return (jint)(cnt > (uint32_t)0x7fffffff ? 0x7fffffff : cnt);
+}
+
+// Read the accumulated states and run fb_check_state against the captured frames.
+// Returns 6 bytes {k4,k5,clone[31..0]} on the first cryptographically-confirmed match, else null.
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_valkyrie_companion_GpuHitag2_nativeHitagRecover(
+        JNIEnv* env, jobject, jint uid, jintArray jbtn, jintArray jctrl, jlongArray jhop) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    if (!gh.ready || !gh.d_found || !gh.d_cnt) return nullptr;
+
+    uint32_t cnt = 0;
+    if (g.EnqueueReadBuffer(g.queue, gh.d_cnt, CL_TRUE, 0, sizeof(cnt), &cnt, 0, nullptr, nullptr) != CL_SUCCESS)
+        return nullptr;
+    uint32_t nread = cnt < H2_MAX_FOUND ? cnt : H2_MAX_FOUND;
+    if (nread == 0) return nullptr;
+
+    std::vector<uint64_t> states(nread);
+    if (g.EnqueueReadBuffer(g.queue, gh.d_found, CL_TRUE, 0, (size_t)nread * sizeof(uint64_t),
+                            states.data(), 0, nullptr, nullptr) != CL_SUCCESS)
+        return nullptr;
+
+    jsize n = env->GetArrayLength(jhop);
+    if (n < 2) return nullptr; if (n > 8) n = 8;
+    jint* jb = env->GetIntArrayElements(jbtn, nullptr);
+    jint* jc = env->GetIntArrayElements(jctrl, nullptr);
+    jlong* jh = env->GetLongArrayElements(jhop, nullptr);
+    int btn[8], ctrl[8]; uint32_t hop[8];
+    for (int i = 0; i < n; i++) { btn[i] = (int)jb[i]; ctrl[i] = (int)jc[i]; hop[i] = (uint32_t)jh[i]; }
+    env->ReleaseIntArrayElements(jbtn, jb, JNI_ABORT);
+    env->ReleaseIntArrayElements(jctrl, jc, JNI_ABORT);
+    env->ReleaseLongArrayElements(jhop, jh, JNI_ABORT);
+
+    uint8_t out[6];
+    for (uint32_t i = 0; i < nread; i++) {
+        if (fb_check_state((uint32_t)uid, states[i], n, btn, ctrl, hop, out)) {
+            jbyteArray res = env->NewByteArray(6);
+            if (res) env->SetByteArrayRegion(res, 0, 6, (const jbyte*)out);
+            return res;
+        }
+    }
+    return nullptr;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_valkyrie_companion_GpuHitag2_nativeHitagRelease(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    hitag_free_buffers();
+}
+
+// Cheap end-to-end self-test: feed the kernel the SINGLE layer-0 candidate that is the true state's
+// origin for a known vector, run all 8 passes, and confirm the known state is emitted. Exercises the
+// host expand/f gate AND the kernel in microseconds. Returns 0 if correct, -1 otherwise.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_valkyrie_companion_GpuHitag2_nativeHitagSelfTest(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    if (!init_hitag()) return -1;
+    const uint32_t TKS = 0xA79D82D0u;
+    const uint64_t TSTATE = 0xB43281238282UL;
+    // Recover this vector's layer-0 i0 by packing the true state's bits through the expand mask.
+    uint64_t i0 = 0; { uint64_t m = H2_EXPAND_MASK; int src = 0;
+        for (int bit = 0; bit < 48; bit++) { if (m & 1) { i0 |= ((TSTATE >> bit) & 1) << src; src++; } m >>= 1; } }
+    uint64_t cand = h2_expand(H2_EXPAND_MASK, i0);
+    if ((uint32_t)h2_f(cand) != ((TKS >> 31) & 1u)) return -1;  // host gate must keep the true candidate
+
+    cl_int err = 0;
+    cl_mem dC = g.CreateBuffer(g.ctx, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, sizeof(cand), &cand, &err);
+    cl_mem dF = g.CreateBuffer(g.ctx, CL_MEM_READ_WRITE, (size_t)H2_MAX_FOUND * sizeof(uint64_t), nullptr, &err);
+    uint32_t zero = 0;
+    cl_mem dN = g.CreateBuffer(g.ctx, CL_MEM_READ_WRITE | CL_MEM_COPY_HOST_PTR, sizeof(uint32_t), &zero, &err);
+    int rc = -1;
+    if (dC && dF && dN) {
+        uint32_t u_n = 1, u_max = H2_MAX_FOUND, u_off = 0, u_tgt = TKS;
+        bool ok = true;
+        for (uint32_t pass = 0; pass < 8 && ok; pass++) {
+            g.SetKernelArg(gh.kernel, 0, sizeof(cl_mem), &dC);
+            g.SetKernelArg(gh.kernel, 1, sizeof(uint32_t), &u_n);
+            g.SetKernelArg(gh.kernel, 2, sizeof(uint32_t), &u_tgt);
+            g.SetKernelArg(gh.kernel, 3, sizeof(uint32_t), &pass);
+            g.SetKernelArg(gh.kernel, 4, sizeof(cl_mem), &dF);
+            g.SetKernelArg(gh.kernel, 5, sizeof(cl_mem), &dN);
+            g.SetKernelArg(gh.kernel, 6, sizeof(uint32_t), &u_max);
+            g.SetKernelArg(gh.kernel, 7, sizeof(uint32_t), &u_off);
+            size_t global = 64;
+            if (g.EnqueueNDRangeKernel(g.queue, gh.kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr) != CL_SUCCESS) ok = false;
+            else if (g.Finish(g.queue) != CL_SUCCESS) ok = false;
+        }
+        uint32_t cnt = 0;
+        if (ok && g.EnqueueReadBuffer(g.queue, dN, CL_TRUE, 0, sizeof(cnt), &cnt, 0, nullptr, nullptr) == CL_SUCCESS) {
+            uint32_t nread = cnt < H2_MAX_FOUND ? cnt : H2_MAX_FOUND;
+            if (nread) {
+                std::vector<uint64_t> st(nread);
+                if (g.EnqueueReadBuffer(g.queue, dF, CL_TRUE, 0, (size_t)nread * sizeof(uint64_t), st.data(), 0, nullptr, nullptr) == CL_SUCCESS)
+                    for (uint32_t i = 0; i < nread; i++) if (st[i] == TSTATE) { rc = 0; break; }
+            }
+        }
+    }
+    if (g.ReleaseMemObject) { if (dC) g.ReleaseMemObject(dC); if (dF) g.ReleaseMemObject(dF); if (dN) g.ReleaseMemObject(dN); }
+    LOGI("Hitag2 GPU self-test %s", rc == 0 ? "PASS" : "FAIL");
+    return rc;
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_valkyrie_companion_GpuHitag2_nativeHitagAvailable(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lk(g_mutex);
+    return init_hitag() ? 0 : -1;
+}
+
 static bool load_symbols() {
     const char* names[] = { "libOpenCL.so", "libGLES_mali.so", "libPVROCL.so",
                             "/system/vendor/lib64/libOpenCL.so", "/vendor/lib64/libOpenCL.so" };
@@ -418,9 +774,11 @@ static void release_cl() {
     g.kernel = nullptr; g.program = nullptr; g.queue = nullptr; g.ctx = nullptr;
 }
 
-static bool init_device() {
-    if (g.ready) return true;
-    release_cl(); // free any partial objects left by a prior failed attempt (no accumulation on retry)
+// Platform/device/context/queue only — NO kernel program. Each cracker (WPA/PSA/Hitag2) builds just
+// its own program lazily, so e.g. the Hitag2 path never pays to compile the WPA kernel. Online kernel
+// compiles on mobile GPUs are very slow, so compiling only what is used matters a lot.
+static bool init_context() {
+    if (g.ctx && g.queue && g.device) return true;
     if (!g.lib && !load_symbols()) return false;
 
     cl_uint nplat = 0;
@@ -440,23 +798,32 @@ static bool init_device() {
     if (!g.ctx || err != CL_SUCCESS) { LOGE("CreateContext %d", err); release_cl(); return false; }
     g.queue = g.CreateCommandQueue(g.ctx, g.device, 0, &err);
     if (!g.queue || err != CL_SUCCESS) { LOGE("CreateCommandQueue %d", err); release_cl(); return false; }
+    LOGI("OpenCL context ready");
+    return true;
+}
 
+// WPA PMKID kernel — built lazily, only when the WPA cracker is actually used.
+static bool init_device() {
+    if (g.ready) return true;
+    if (!init_context()) return false;
+
+    cl_int err = 0;
     size_t len = strlen(KERNEL_SRC);
     g.program = g.CreateProgramWithSource(g.ctx, 1, &KERNEL_SRC, &len, &err);
-    if (!g.program || err != CL_SUCCESS) { LOGE("CreateProgram %d", err); release_cl(); return false; }
+    if (!g.program || err != CL_SUCCESS) { LOGE("CreateProgram %d", err); return false; }
     err = g.BuildProgram(g.program, 1, &g.device, "-cl-std=CL1.2", nullptr, nullptr);
     if (err != CL_SUCCESS) {
         char log[4096]; size_t ls = 0;
         g.GetProgramBuildInfo(g.program, g.device, CL_PROGRAM_BUILD_LOG, sizeof(log) - 1, log, &ls);
         log[(ls < sizeof(log)) ? ls : sizeof(log) - 1] = 0;
         LOGE("BuildProgram %d: %s", err, log);
-        release_cl(); return false;
+        return false;
     }
     g.kernel = g.CreateKernel(g.program, "wpa_pmkid", &err);
-    if (!g.kernel || err != CL_SUCCESS) { LOGE("CreateKernel %d", err); release_cl(); return false; }
+    if (!g.kernel || err != CL_SUCCESS) { LOGE("CreateKernel %d", err); return false; }
 
     g.ready = true;
-    LOGI("OpenCL device ready");
+    LOGI("WPA OpenCL kernel ready");
     return true;
 }
 

@@ -57,6 +57,14 @@
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.Valkyrie">
 
+        <!-- Allow the GPU crack backends (libvalkyriegpu) to dlopen the vendor OpenCL driver.
+             Required on targetSdk>=31: without this the linker namespace blocks /vendor/lib64/libOpenCL.so
+             and the GPU paths (Hitag2 / WPA / PSA) silently fall back to CPU. required=false so the app
+             still installs on devices that lack the driver. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
+        <uses-native-library android:name="libGLES_mali.so" android:required="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

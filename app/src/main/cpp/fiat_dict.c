@@ -8,7 +8,13 @@
 #include "fiat_bridge.h"
 #include "fiat_keys.h"
 
-#define FD_EPOCHS (1u << 18)
+// Epoch sweep per key. Capped low on purpose: a dict HIT needs the fob's actual epoch, but epoch =
+// counter>>10, so even a fob pressed ~4M times has epoch < 4096. Real fobs sit far below that, and
+// anything this cap misses (a factory key at an absurdly high epoch) is still recovered by the GPU/CPU
+// bitslice as a clone secret (which clones+predicts all the same). Trading that sliver of coverage cuts
+// a dict MISS from ~230s (2^18) to ~4s (2^12) — so a NON-dictionary key reaches the bitslice fast
+// instead of waiting out a full sweep. Raise FD_EPOCHS only if a real low-mileage fob is ever missed.
+#define FD_EPOCHS (1u << 12)
 
 typedef struct {
     uint32_t uid;

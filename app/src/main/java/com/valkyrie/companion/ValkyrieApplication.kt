@@ -46,6 +46,7 @@ object CrackState {
     var absoluteKey by mutableStateOf(false)   // true = result is the absolute 48-bit key (dict hit)
     var epoch by mutableStateOf(0)             // epoch for an absolute-key prediction
     var phaseDict by mutableStateOf(false)     // true while the (fast) dictionary pass is running
+    @Volatile var phaseGpu = false             // true while the GPU owns progress (poller must not clobber states)
     var predictedCodes by mutableStateOf<List<Pair<Int, Long>>?>(null) // next codes: (ctrl, hop)
     var verify by mutableStateOf("")           // e.g. "6/6 frames reproduced exactly"
 
@@ -59,6 +60,6 @@ object CrackState {
     fun begin(uid: Long, f0b: Int, f0c: Int) {
         running = true; done = false; failed = false; result = null; predicted = null
         states = 0; elapsed = 0; jobUid = uid; f0btn = f0b; f0ctrl = f0c; cancelRequested = false
-        method = ""; absoluteKey = false; epoch = 0; phaseDict = true; predictedCodes = null; verify = ""
+        method = ""; absoluteKey = false; epoch = 0; phaseDict = true; phaseGpu = false; predictedCodes = null; verify = ""
     }
 }

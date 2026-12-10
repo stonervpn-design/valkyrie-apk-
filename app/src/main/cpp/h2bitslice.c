@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -5,8 +6,40 @@
 #include <string.h>
 #include <inttypes.h>
 #include <pthread.h>
+#include <sched.h>
+#include <unistd.h>
 #include "h2bitslice.h"
 static h2_ctx_t* g_ctx;
+
+// Performant-core detection: cores whose max cpufreq is >= 75% of the fastest core's. On big.LITTLE
+// (S22: X2 2.8GHz + A710 ~2.5GHz + A510 1.8GHz) this keeps big+mid and DROPS the little cores, which
+// otherwise straggle and thermal-throttle the fast cores -> faster, cooler sustained crack. Falls back
+// to all online CPUs if cpufreq is unreadable.
+static int g_perf_cpus[64];
+static int g_perf_n = 0;
+static void detect_perf_cpus(void) {
+    g_perf_n = 0;
+    long freqs[64]; int n = 0; long maxf = 0;
+    for (int c = 0; c < 64; c++) {
+        char p[160];
+        snprintf(p, sizeof p, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", c);
+        FILE* f = fopen(p, "r");
+        if (!f) { if (c == 0) { freqs[n++] = 0; continue; } else break; }
+        long v = 0; if (fscanf(f, "%ld", &v) != 1) v = 0; fclose(f);
+        freqs[n++] = v; if (v > maxf) maxf = v;
+    }
+    if (n == 0 || maxf == 0) {
+        int nc = (int)sysconf(_SC_NPROCESSORS_ONLN);
+        if (nc < 1) nc = 1; if (nc > 64) nc = 64;
+        for (int c = 0; c < nc; c++) g_perf_cpus[g_perf_n++] = c;
+        return;
+    }
+    long thresh = maxf * 3 / 4;
+    for (int c = 0; c < n; c++) if (freqs[c] >= thresh) g_perf_cpus[g_perf_n++] = c;
+    if (g_perf_n == 0) for (int c = 0; c < n; c++) g_perf_cpus[g_perf_n++] = c;
+}
+
+static volatile size_t g_next_index = 0;   // dynamic work counter: faster cores grab more candidates
 
 const uint8_t bits[9] = {20, 14, 4, 3, 1, 1, 1, 1, 1};
 #define lfsr_inv(state) (((state)<<1) | (__builtin_parityll((state) & ((0xce0044c101cd>>1)|(1ull<<(47))))))
@@ -90,8 +123,17 @@ void find_state_impl(size_t thread);
 void* find_state(void* arg){ find_state_impl((size_t)arg); return (void*)0; }
 
 void find_state_impl(size_t thread){
-  for(size_t index = thread; index < layer_0_found; index+=thread_count){
+  // Pin this worker to a performant core so the scheduler can't park it on a slow little core.
+  if(g_perf_n > 0){
+    cpu_set_t set; CPU_ZERO(&set); CPU_SET(g_perf_cpus[thread % (size_t)g_perf_n], &set);
+    sched_setaffinity(0, sizeof(set), &set);
+  }
+  // Dynamic work distribution: grab the next candidate atomically (fast cores naturally do more than
+  // slow ones), instead of a fixed per-thread stride where the slowest thread bounds completion.
+  for(;;){
     if(*g_ctx->cancel) return;
+    size_t index = __atomic_fetch_add(&g_next_index, 1, __ATOMIC_RELAXED);
+    if(index >= layer_0_found) return;
     uint64_t state0 = candidates[index];
     bitslice(state0>>2, &state[0], 46, false);
     for(size_t bit = 0; bit < 8; bit++){
@@ -631,7 +673,12 @@ void find_state_impl(size_t thread){
 
 void h2_run(uint32_t ks, int nthreads, h2_ctx_t* ctx){
   g_ctx = ctx;
-  thread_count = (nthreads < 1) ? 1 : (nthreads > 64 ? 64 : (size_t)nthreads);
+  detect_perf_cpus();                       // use performant cores only, auto-detected
+  thread_count = (size_t)g_perf_n;
+  if(thread_count < 1) thread_count = 1;
+  if(thread_count > 64) thread_count = 64;
+  (void)nthreads;                           // core count is auto-detected now
+  g_next_index = 0;
   layer_0_found = 0;
   memset(bs_ones.bytes, 0xff, VECTOR_SIZE);
   memset(bs_zeroes.bytes, 0x00, VECTOR_SIZE);
