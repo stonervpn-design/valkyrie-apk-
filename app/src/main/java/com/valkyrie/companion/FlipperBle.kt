@@ -554,6 +554,18 @@ class FlipperBle(private val app: Context) : FlipperLink {
         write(b)
     }
 
+    /**
+     * SET_FOB: hand a Chameleon-Ultra-sourced Hitag2 key to the Flipper's
+     * "Receive fob from CU" flow. [0x30][uid:4 LE][button:1][key:6]. The key must
+     * already be in Flipper fiat order (see KeyConvert.pm3Hitag2ToFiat). Returns
+     * false if not connected (caller surfaces that).
+     */
+    fun sendSetFob(uid: Long, button: Int, key: ByteArray): Boolean {
+        if (conn != Conn.CONNECTED) return false
+        write(frameSetFob(uid, button, key))
+        return true
+    }
+
     // ---- Custom channel (fe65) paced sender for the Sub-GHz bridge ----
     private val customQueue = ArrayDeque<ByteArray>()
     private var customPumping = false

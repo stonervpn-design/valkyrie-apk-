@@ -5,6 +5,28 @@ import org.json.JSONObject
 /** A fob pad button: the protocol's button code + a display label. */
 data class FobButton(val code: Int, val label: String)
 
+/**
+ * SET_FOB opcode: phone->Flipper on the custom channel, hands a Chameleon-Ultra-
+ * sourced Hitag2 key to the "Receive fob from CU" firmware flow.
+ * Wire: [0x30][uid:4 LE][button:1][key:6]. Distinct from the sub-GHz offload
+ * RESULT (0x16), which is tied to an in-flight BEGIN/TRACE exchange.
+ */
+const val OP_SET_FOB = 0x30
+
+/** Build the 12-byte SET_FOB frame. UID little-endian (channel convention); key is 6 bytes. */
+fun frameSetFob(uid: Long, button: Int, key: ByteArray): ByteArray {
+    require(key.size == 6) { "fob key must be 6 bytes, got ${key.size}" }
+    val b = ByteArray(12)
+    b[0] = OP_SET_FOB.toByte()
+    b[1] = (uid and 0xFF).toByte()
+    b[2] = ((uid ushr 8) and 0xFF).toByte()
+    b[3] = ((uid ushr 16) and 0xFF).toByte()
+    b[4] = ((uid ushr 24) and 0xFF).toByte()
+    b[5] = (button and 0xFF).toByte()
+    System.arraycopy(key, 0, b, 6, 6)
+    return b
+}
+
 /** What the fob UI needs for a decoded variant (from fob_engine.fob_info). */
 data class FobInfo(
     val hasCipher: Boolean,
