@@ -27,13 +27,13 @@ object PassportBac {
         return ('0' + (sum % 10))
     }
 
-    private fun mrzKey(doc: String, dob: String, exp: String): String {
+    internal fun mrzKey(doc: String, dob: String, exp: String): String {
         val d = doc.uppercase().padEnd(9, '<').take(9)
         return d + checkDigit(d) + dob + checkDigit(dob) + exp + checkDigit(exp)
     }
 
     // ---- crypto primitives ----
-    private fun sha1(b: ByteArray) = MessageDigest.getInstance("SHA-1").digest(b)
+    internal fun sha1(b: ByteArray) = MessageDigest.getInstance("SHA-1").digest(b)
 
     private fun adjustParity(key: ByteArray): ByteArray {
         val k = key.copyOf()
@@ -47,7 +47,7 @@ object PassportBac {
     }
 
     /** Derive a 16-byte BAC/session key from a seed: SHA1(seed || c)[0..15], parity-adjusted. c=1 enc, 2 mac. */
-    private fun deriveKey(seed: ByteArray, c: Int): ByteArray {
+    internal fun deriveKey(seed: ByteArray, c: Int): ByteArray {
         val d = sha1(seed + byteArrayOf(0, 0, 0, c.toByte()))
         return adjustParity(d.copyOf(16))
     }
@@ -199,7 +199,7 @@ object PassportBac {
         else { val n = first and 0x7F; var len = 0; repeat(n) { len = (len shl 8) or (b[i].toInt() and 0xFF); i++ }; len to (1 + n) }
     }
 
-    private fun extractMrz(dg1: ByteArray): String? {
+    internal fun extractMrz(dg1: ByteArray): String? {
         // find tag 5F1F
         var i = 0
         while (i < dg1.size - 1) {
@@ -214,7 +214,7 @@ object PassportBac {
     }
 
     /** Parse a TD1/TD2/TD3 MRZ string into readable fields. */
-    private fun parseMrz(mrz: String): List<Pair<String, String>> {
+    internal fun parseMrz(mrz: String): List<Pair<String, String>> {
         val out = ArrayList<Pair<String, String>>()
         val lines = mrz.chunked(if (mrz.length % 44 == 0) 44 else if (mrz.length % 36 == 0) 36 else 30)
         if (mrz.length >= 88) { // TD3 passport: 2x44
