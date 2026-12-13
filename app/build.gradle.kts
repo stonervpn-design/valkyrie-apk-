@@ -89,7 +89,14 @@ chaquopy {
         // in gradle.properties) so that download isn't blocked by the proxy cert the JDK
         // otherwise distrusts. yt-dlp itself stays VENDORED under src/main/python/yt_dlp.
         version = "3.12"
-        buildPython("C:/Users/stone/radioconda/python.exe")
+        // buildPython is the host Python (>=3.11) Chaquopy runs at build time. Resolve it so the
+        // project isn't pinned to one machine: -PvalkyrieBuildPython=... or $VALKYRIE_BUILD_PYTHON
+        // override the default. The default is this dev box's radioconda; another machine just sets
+        // one of the two (or relies on Chaquopy's own PATH auto-detect by passing an empty value).
+        val buildPy = (findProperty("valkyrieBuildPython") as String?)
+            ?: System.getenv("VALKYRIE_BUILD_PYTHON")
+            ?: "C:/Users/stone/radioconda/python.exe"
+        buildPython(buildPy)
         pip { }
     }
     sourceSets {
