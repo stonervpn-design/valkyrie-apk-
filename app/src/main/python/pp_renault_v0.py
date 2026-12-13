@@ -19,7 +19,7 @@ we can:
 
 The bit maths, Manchester state machine, TE profiles and framing all mirror the C
 1:1. Ported from:
-  applications/fox/ProtoPirate_ValkyrieEdition/protocols/renault_v0.c   (2.0-2.0.7)
+  applications/valkyrie/ProtoPirate_ValkyrieEdition/protocols/renault_v0.c   (2.0-2.0.7)
 Matrix cross-checked identical against lib/subghz/protocols/renault_v0.c (ARF dev).
 
 Run:  py -3.13 pp_renault_v0.py     (self-test, prints PASS/FAIL per check)

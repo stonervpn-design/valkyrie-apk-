@@ -5,7 +5,7 @@ decoder for the Porsche Cayenne / VW Touareg / Audi rolling cipher.
 Ported bit-exact from two identical firmware sources (cross-checked constant by
 constant):
   * lib/subghz/protocols/porsche_cayenne.c              (full decoder+encoder)
-  * applications/.../ProtoPirate/.../porsche_touareg.c  (Fox edition, decode-only)
+  * applications/.../ProtoPirate/.../porsche_touareg.c  (Valkyrie edition, decode-only)
 
 This is a KEYLESS ("security by obscurity") scheme: a 24-bit rotating-register
 authenticator that is a PURE function of serial + counter + button, with NO
@@ -16,7 +16,7 @@ capture lets us brute-force cnt_lo 0..255 and recover the transmitted counter.
 Cayenne vs Touareg: IDENTICAL. Same te_short/te_long/te_delta (1680/3370/500),
 same PC_TE_SYNC=3370, PC_TE_GAP=5930, same ROTATE24, same 4+cnt_lo rotations,
 same a9a/a9b/a9c assembly, same pkt[4..7] layout. Not one constant differs; the
-Fox file only renames symbols and folds the &-masks inline.
+Valkyrie file only renames symbols and folds the &-masks inline.
 
 Public API:
   compute_frame(serial, counter, button, frame_type=0b010) -> bytes(8)

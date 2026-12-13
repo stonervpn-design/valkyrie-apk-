@@ -17,7 +17,7 @@ _MODULES = [
     ("arke_misc", "ALL"),
     ("arke_bmw", "ALL"),
     ("arke_renault", "ALL"),
-    # ProtoPirate / Fox ports (2026-08-27): keyed + keyless car ciphers with
+    # ProtoPirate / Valkyrie ports (2026-08-27): keyed + keyless car ciphers with
     # single-capture clone / next-code. Modules appear as their agents finish.
     ("pp_sheriff", "ALL"),        # Sheriff CFM ZX-750/ZX-930 (KeeLoq + 2 mfr keys)
     ("pp_scherkhan", "ALL"),      # Scher-Khan Magicar PRO/PRO2

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""pp_sheriff.py -- Sheriff CFM (ZX-750 / ZX-930) car-alarm remote.
 
-Ported bit-for-bit from ProtoPirate / Fox lib/subghz/protocols/sheriff_cfm.c.
+Ported bit-for-bit from ProtoPirate / Valkyrie lib/subghz/protocols/sheriff_cfm.c.
 
 A KeeLoq rolling code wrapped in a small per-model byte transform, with the two
 manufacturer KeeLoq keys embedded in the firmware -- obfuscated by XOR against a
