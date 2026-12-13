@@ -22,14 +22,14 @@ class SsidAttackTest {
     @Test fun beaconListSessionClearsAddsAndLaunches() {
         val cmds = SsidAttack.buildSession(listOf("Alpha", "Bravo"), SsidAttack.Mode.BEACON_LIST)
         assertEquals(
-            listOf("clearlist -c", "ssid -a -n Alpha", "ssid -a -n Bravo", "attack -t beacon -l"),
+            listOf("stopscan", "clearlist -s", "ssid -a -n \"Alpha\"", "ssid -a -n \"Bravo\"", "attack -t beacon -l"),
             cmds,
         )
     }
 
     @Test fun invalidNamesDroppedAndDuplicatesCollapsed() {
         val cmds = SsidAttack.buildSession(listOf("Alpha", "Alpha", "", "a".repeat(40)), SsidAttack.Mode.BEACON_LIST)
-        assertEquals(listOf("clearlist -c", "ssid -a -n Alpha", "attack -t beacon -l"), cmds)
+        assertEquals(listOf("stopscan", "clearlist -s", "ssid -a -n \"Alpha\"", "attack -t beacon -l"), cmds)
     }
 
     @Test fun listModeWithNoValidNamesProducesNothing() {
@@ -37,14 +37,14 @@ class SsidAttackTest {
     }
 
     @Test fun randomModeIgnoresListAndJustLaunches() {
-        assertEquals(listOf("attack -t beacon -r"), SsidAttack.buildSession(listOf("Alpha"), SsidAttack.Mode.BEACON_RANDOM))
-        assertEquals(listOf("attack -t rickroll"), SsidAttack.buildSession(emptyList(), SsidAttack.Mode.RICKROLL))
+        assertEquals(listOf("stopscan", "attack -t beacon -r"), SsidAttack.buildSession(listOf("Alpha"), SsidAttack.Mode.BEACON_RANDOM))
+        assertEquals(listOf("stopscan", "attack -t rickroll"), SsidAttack.buildSession(emptyList(), SsidAttack.Mode.RICKROLL))
     }
 
     @Test fun probeFloodUsesTheList() {
         assertTrue(SsidAttack.Mode.PROBE_FLOOD.usesList)
         val cmds = SsidAttack.buildSession(listOf("Alpha"), SsidAttack.Mode.PROBE_FLOOD)
-        assertEquals(listOf("clearlist -c", "ssid -a -n Alpha", "attack -t probe"), cmds)
+        assertEquals(listOf("stopscan", "clearlist -s", "ssid -a -n \"Alpha\"", "attack -t probe"), cmds)
     }
 
     @Test fun stopIsStopscan() {

@@ -18,14 +18,16 @@ class WpaCrackTest {
     @Test fun pmkidMatchesComputedVector() {
         val pmk = WpaCrack.pmk("letmein123", "ValkyrieNet5G".toByteArray())
         val pmkid = WpaCrack.pmkid(pmk, hexToBytes("aabbccddeeff"), hexToBytes("112233445566"))
-        assertEquals("f414df3ad563bd18581c358d506b9448", hex(pmkid))
+        // PMKID = HMAC-SHA1-128(PMK, "PMK Name"|AP|STA) for "letmein123"/"ValkyrieNet5G"; verified
+        // against an independent Python oracle that also reproduces the 802.11i PMK vector above.
+        assertEquals("8be292360d0a02ad59c3d1b7ef853825", hex(pmkid))
     }
 
     @Test fun parsesHc22000PmkidLine() {
         val t = WpaCrack.parsePmkid(
-            "WPA*01*f414df3ad563bd18581c358d506b9448*aabbccddeeff*112233445566*466f784e65743547***",
+            "WPA*01*8be292360d0a02ad59c3d1b7ef853825*aabbccddeeff*112233445566*56616c6b797269654e65743547***",
         )!!
-        assertEquals("f414df3ad563bd18581c358d506b9448", hex(t.pmkid))
+        assertEquals("8be292360d0a02ad59c3d1b7ef853825", hex(t.pmkid))
         assertEquals("aabbccddeeff", hex(t.apMac))
         assertEquals("112233445566", hex(t.staMac))
         assertEquals("ValkyrieNet5G", t.ssidText)
@@ -39,7 +41,7 @@ class WpaCrackTest {
 
     @Test fun crackFindsPassphraseInWordlist() {
         val t = WpaCrack.parsePmkid(
-            "WPA*01*f414df3ad563bd18581c358d506b9448*aabbccddeeff*112233445566*466f784e65743547***",
+            "WPA*01*8be292360d0a02ad59c3d1b7ef853825*aabbccddeeff*112233445566*56616c6b797269654e65743547***",
         )!!
         val hit = WpaCrack.crackPmkid(t, sequenceOf("password", "wrongone", "letmein123", "never"))
         assertEquals("letmein123", hit)
@@ -47,7 +49,7 @@ class WpaCrackTest {
 
     @Test fun crackReturnsNullWhenAbsent() {
         val t = WpaCrack.parsePmkid(
-            "WPA*01*f414df3ad563bd18581c358d506b9448*aabbccddeeff*112233445566*466f784e65743547***",
+            "WPA*01*8be292360d0a02ad59c3d1b7ef853825*aabbccddeeff*112233445566*56616c6b797269654e65743547***",
         )!!
         assertNull(WpaCrack.crackPmkid(t, sequenceOf("nope", "nada", "wrong")))
     }
@@ -55,7 +57,7 @@ class WpaCrackTest {
     @Test fun pbkdf2SkipsPassphrasesOutOfWpaLengthRange() {
         // WPA passphrases are 8..63 chars; the cracker must skip the rest rather than waste PBKDF2.
         val t = WpaCrack.parsePmkid(
-            "WPA*01*f414df3ad563bd18581c358d506b9448*aabbccddeeff*112233445566*466f784e65743547***",
+            "WPA*01*8be292360d0a02ad59c3d1b7ef853825*aabbccddeeff*112233445566*56616c6b797269654e65743547***",
         )!!
         var tested = 0
         val words = sequenceOf("short", "x".repeat(64), "letmein123").onEach { tested++ }
@@ -69,7 +71,7 @@ class WpaCrackTest {
         eapol[1] = 0x03; eapol[4] = 0x02
         eapol[5] = 0x00; eapol[6] = 0x8a.toByte() // Key Information: key descriptor version = 2
         for (i in 0 until 32) eapol[17 + i] = (0xC0 + i).toByte() // SNonce at offset 17
-        val line = "WPA*02*" + "0".repeat(32) + "*aabbccddeeff*112233445566*466f784e65743547*" +
+        val line = "WPA*02*" + "0".repeat(32) + "*aabbccddeeff*112233445566*56616c6b797269654e65743547*" +
             "e0".repeat(32) + "*" + hex(eapol) + "*02"
         val t = WpaCrack.parseEapol(line)!!
         assertEquals(2, t.keyver)
