@@ -679,6 +679,11 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
     val picked = remember(traces) { androidx.compose.runtime.mutableStateListOf<Int>() }
     fun toggle(i: Int) { if (i in picked) picked.remove(i) else picked.add(i) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    // A car already in the recovered-key store needs only ONE fresh frame (confirm + apply),
+    // not two. Recomputed when the result changes so a just-recovered key enables 1-frame re-runs.
+    val cachedKeyPresent = remember(uid, CrackState.done) {
+        RecoveredKeyStore.find(RecoveredKeyStore.load(ctx), uid) != null
+    }
 
     fun loadSaved() {
         if (fle.conn != Conn.CONNECTED) { loadStatus = "Connect the Flipper first."; return }
@@ -716,7 +721,7 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
 
     fun startCrack() {
         val sel = traces.filterIndexed { i, _ -> i in picked }
-        if (sel.size < 2) return
+        if (!CrackPolicy.canStart(sel.size, cachedKeyPresent)) return
         CrackService.start(
             ctx, uid,
             sel.map { it.btn }.toIntArray(),
@@ -791,7 +796,7 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
                     Spacer(Modifier.width(10.dp))
                     Text("0x%08X".format(uid), color = Valkyrie.amber, fontFamily = ValkyrieMono, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Text("${picked.size}/${traces.size} picked", color = if (picked.size >= 2) Valkyrie.live else Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 12.sp)
+                    Text("${picked.size}/${traces.size} picked", color = if (CrackPolicy.canStart(picked.size, cachedKeyPresent)) Valkyrie.live else Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(8.dp))
                 traces.forEachIndexed { i, tr ->
@@ -849,8 +854,13 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
                 )
             }
             else -> {
-                val ready = picked.size >= 2
-                CrackButton(if (ready) "CRACK ${picked.size} FRAMES ON PHONE" else "PICK AT LEAST 2 FRAMES", enabled = ready) {
+                val ready = CrackPolicy.canStart(picked.size, cachedKeyPresent)
+                val label = when {
+                    !ready -> "PICK AT LEAST ${CrackPolicy.minFrames(cachedKeyPresent)} FRAME" + if (CrackPolicy.minFrames(cachedKeyPresent) > 1) "S" else ""
+                    cachedKeyPresent && picked.size == 1 -> "CONFIRM STORED KEY · 1 FRAME"
+                    else -> "CRACK ${picked.size} FRAMES ON PHONE"
+                }
+                CrackButton(label, enabled = ready) {
                     clearResult(); startCrack()
                 }
             }

@@ -43,8 +43,10 @@ class CrackService : Service() {
         val btn = intent?.getIntArrayExtra(EX_BTN) ?: return stopNow()
         val ctrl = intent?.getIntArrayExtra(EX_CTRL) ?: return stopNow()
         val hop = intent?.getLongArrayExtra(EX_HOP) ?: return stopNow()
-        // all three capture arrays must line up — later code indexes btn[i]/ctrl[i] by hop's length
-        if (btn.size < 2 || ctrl.size != btn.size || hop.size != btn.size) return stopNow()
+        // all three capture arrays must line up — later code indexes btn[i]/ctrl[i] by hop's length.
+        // ≥1 frame to start: a single frame can only resolve via a stored key (verified below); the
+        // dictionary + bitslice still require ≥2 frames (two nonces to disambiguate).
+        if (btn.isEmpty() || ctrl.size != btn.size || hop.size != btn.size) return stopNow()
 
         CrackState.begin(uid, btn[0], ctrl[0])
         startForegroundCompat(notif("Cracking on phone…", "0 states"))
@@ -96,7 +98,8 @@ class CrackService : Service() {
             }
 
             // 1) fast dictionary pass -> ABSOLUTE 48-bit key (+epoch). 2) on a miss, the bitslice full search -> clone secret.
-            if (!fromCache && NativeSolver.available && !CrackState.cancelRequested) {
+            // Both need ≥2 frames; with a single frame only the cache check above can succeed.
+            if (!fromCache && hop.size >= 2 && NativeSolver.available && !CrackState.cancelRequested) {
                 val d = runCatching { NativeSolver.dict(uid.toInt(), btn, ctrl, hop, cores) }.getOrNull()
                 if (d != null && d.size >= 10) {
                     absKey = d.copyOfRange(0, 6)
@@ -104,7 +107,7 @@ class CrackService : Service() {
                         ((d[8].toInt() and 0xFF) shl 8) or (d[9].toInt() and 0xFF)
                 }
             }
-            if (!fromCache && absKey == null && NativeSolver.available && !CrackState.cancelRequested) {
+            if (!fromCache && absKey == null && hop.size >= 2 && NativeSolver.available && !CrackState.cancelRequested) {
                 CrackState.phaseDict = false
                 // GPU-first (opt-in via GpuHitag2.ENABLED): watchdog-chunked, thermal/battery-gated, each
                 // state crypto-verified on host. Default OFF — on tested mobile GPUs the CPU bitslice is
