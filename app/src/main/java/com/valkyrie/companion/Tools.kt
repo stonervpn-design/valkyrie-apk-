@@ -106,7 +106,7 @@ import kotlinx.coroutines.withContext
 
 data class Tool(val id: String, val name: String, val desc: String, val icon: ImageVector)
 
-private val tools = listOf(
+internal val tools = listOf(
     Tool("keeloq", "KeeLoq Crack", "204-key store", Icons.Outlined.Lock),
     Tool("hitag2", "Hitag2 Recover", "SAT offload", Icons.Outlined.Key),
     Tool("renault", "Renault Seed", "seed → clone", Icons.Outlined.Bolt),
@@ -214,7 +214,7 @@ data class ToolGroup(val name: String, val ids: List<String>)
 
 private val toolById = tools.associateBy { it.id }
 
-private val groups = listOf(
+internal val groups = listOf(
     ToolGroup("Sub-GHz · Crack", listOf("keeloq", "hitag2", "renault", "psa")),
     ToolGroup("Car & Fobs", listOf("carclone", "pandora", "siggen", "freq")),
     ToolGroup("Wi-Fi · Attack", listOf("marauder", "glitch", "valkyriewps", "blespam", "portal")),
