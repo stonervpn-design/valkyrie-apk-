@@ -60,6 +60,25 @@ object CarCipher {
     /** Apply odd DES parity to an 8-byte key (needed on the published HID default key before use). */
     external fun iclassWithParity(key8: ByteArray): ByteArray?
 
+    // ---- Jaguar/Land Rover (Ford V1 JLR) AES-Feistel rolling fob ----
+
+    /** Decipher an 8-byte JLR rolling payload under a 16-byte car key -> plaintext (btn||cnt||id). */
+    external fun jlrDecipher(key16: ByteArray, payload8: ByteArray): ByteArray?
+
+    /** Encipher an 8-byte plaintext (fob direction) -> rolling payload. */
+    external fun jlrEncipher(key16: ByteArray, plain8: ByteArray): ByteArray?
+
+    /**
+     * Recover the 32-bit key entropy X (car key = X||~X||~X||X) by brute-forcing the 2^32 space
+     * against captured payload(s). `folded` = frame's folded fob id (raw[5..6]); a second payload
+     * (has2) pins X uniquely. Returns X (0..2^32-1) or -1. Hardware AES on the 808; the full sweep
+     * is minutes across all cores. Shard with xStart/xCount; poll [carScanned]; [carCancel] aborts.
+     */
+    external fun jlrSweep(
+        payload1: ByteArray, folded: Int, payload2: ByteArray, has2: Boolean,
+        xStart: Long, xCount: Long, threads: Int,
+    ): Long
+
     /** Keys tried so far by the running brute (progress). */
     external fun carScanned(): Long
 

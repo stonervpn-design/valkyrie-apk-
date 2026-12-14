@@ -4,16 +4,16 @@ project(valkyriesolver C CXX)
 # Fiat/Hitag2: dictionary (fiat_dict) + real hitag2hell bitslice (h2bitslice) full search (fiat_full).
 # The old fiat_recover.c guess-and-determine search was buggy and is no longer built.
 set(VALK_SRCS native_solver.c fiat_dict.c fiat_full.c h2bitslice.c hitag2_seed.c psa_seed.c wpa_pbkdf2.c
-    car_jni.c dst40.c dst80.c aut64.c iclass.c)
-# ARMv8 hardware-SHA1 WPA path: only on arm64, compiled with the +crypto arch feature. Installed at
-# runtime only after HWCAP_SHA1 + a self-test (see wpa_sha1_armv8.c); scalar fallback everywhere else.
+    car_jni.c dst40.c dst80.c aut64.c iclass.c jlr.c)
+# ARMv8 hardware crypto paths (SHA1 for WPA, AES for the JLR sweep): only on arm64, compiled with
+# +crypto. Installed at runtime only after HWCAP + a self-test; scalar fallback everywhere else.
 if(ANDROID_ABI STREQUAL "arm64-v8a")
-    list(APPEND VALK_SRCS wpa_sha1_armv8.c)
+    list(APPEND VALK_SRCS wpa_sha1_armv8.c jlr_aes_armv8.c)
 endif()
 add_library(valkyriesolver SHARED ${VALK_SRCS})
 target_compile_options(valkyriesolver PRIVATE -O3 -fno-strict-aliasing)
 if(ANDROID_ABI STREQUAL "arm64-v8a")
-    set_source_files_properties(wpa_sha1_armv8.c PROPERTIES COMPILE_OPTIONS "-march=armv8-a+crypto")
+    set_source_files_properties(wpa_sha1_armv8.c jlr_aes_armv8.c PROPERTIES COMPILE_OPTIONS "-march=armv8-a+crypto")
 endif()
 
 # ChameleonUltra MIFARE-Classic crypto (vendored onyx crapto1 + darkside + mfkey32)

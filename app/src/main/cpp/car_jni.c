@@ -8,6 +8,7 @@
 #include "dst80.h"
 #include "aut64.h"
 #include "iclass.h"
+#include "jlr.h"
 
 // Copy an 8-byte jbyteArray into buf; returns 0 on wrong length.
 static int get8(JNIEnv* env, jbyteArray a, uint8_t* buf) {
@@ -107,6 +108,42 @@ Java_com_valkyrie_companion_CarCipher_iclassWithParity(JNIEnv* env, jobject thiz
     if (!get8(env, jkey, in)) return NULL;
     iclass_with_des_parity(in, out);
     jbyteArray r = (*env)->NewByteArray(env, 8); (*env)->SetByteArrayRegion(env, r, 0, 8, (const jbyte*)out); return r;
+}
+
+// ---- Jaguar/Land Rover (Ford V1 JLR) AES-Feistel ----
+JNIEXPORT jbyteArray JNICALL
+Java_com_valkyrie_companion_CarCipher_jlrDecipher(JNIEnv* env, jobject thiz, jbyteArray jkey, jbyteArray jpl) {
+    (void)thiz;
+    if ((*env)->GetArrayLength(env, jkey) != 16 || (*env)->GetArrayLength(env, jpl) != 8) return NULL;
+    uint8_t key[16], payload[8], plain[8];
+    (*env)->GetByteArrayRegion(env, jkey, 0, 16, (jbyte*)key);
+    (*env)->GetByteArrayRegion(env, jpl, 0, 8, (jbyte*)payload);
+    jlr_decipher(key, payload, plain);
+    jbyteArray r = (*env)->NewByteArray(env, 8); (*env)->SetByteArrayRegion(env, r, 0, 8, (const jbyte*)plain); return r;
+}
+JNIEXPORT jbyteArray JNICALL
+Java_com_valkyrie_companion_CarCipher_jlrEncipher(JNIEnv* env, jobject thiz, jbyteArray jkey, jbyteArray jpt) {
+    (void)thiz;
+    if ((*env)->GetArrayLength(env, jkey) != 16 || (*env)->GetArrayLength(env, jpt) != 8) return NULL;
+    uint8_t key[16], plain[8], payload[8];
+    (*env)->GetByteArrayRegion(env, jkey, 0, 16, (jbyte*)key);
+    (*env)->GetByteArrayRegion(env, jpt, 0, 8, (jbyte*)plain);
+    jlr_encipher(key, plain, payload);
+    jbyteArray r = (*env)->NewByteArray(env, 8); (*env)->SetByteArrayRegion(env, r, 0, 8, (const jbyte*)payload); return r;
+}
+JNIEXPORT jlong JNICALL
+Java_com_valkyrie_companion_CarCipher_jlrSweep(JNIEnv* env, jobject thiz,
+    jbyteArray jp1, jint folded, jbyteArray jp2, jboolean has2,
+    jlong xStart, jlong xCount, jint threads) {
+    (void)thiz;
+    static int inited = 0; if (!inited) { jlr_init(); inited = 1; }
+    if ((*env)->GetArrayLength(env, jp1) != 8) return -1;
+    uint8_t p1[8], p2[8] = {0};
+    (*env)->GetByteArrayRegion(env, jp1, 0, 8, (jbyte*)p1);
+    if (has2 && (*env)->GetArrayLength(env, jp2) == 8) (*env)->GetByteArrayRegion(env, jp2, 0, 8, (jbyte*)p2);
+    g_car_cancel = 0; g_car_scanned = 0;
+    return (jlong)jlr_sweep(p1, (uint16_t)folded, p2, has2 ? 1 : 0,
+                            (uint64_t)xStart, (uint64_t)xCount, threads, &g_car_cancel, &g_car_scanned);
 }
 
 JNIEXPORT jlong JNICALL
