@@ -713,18 +713,25 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
     // mirrors the firmware's per-UID upsert so device-found keys are preserved, not clobbered.
     fun syncKeys() {
         if (fle.conn != Conn.CONNECTED) { syncStatus = "Connect the Flipper first."; return }
-        val recs = RecoveredKeyStore.load(ctx)
-        val absCount = recs.count { it.absolute && it.key.size == 6 }
-        if (absCount == 0) { syncStatus = "No recovered absolute keys to push yet."; return }
-        syncing = true; syncStatus = "Pushing $absCount key(s) to the Flipper SD…"
+        val phoneAbs = RecoveredKeyStore.load(ctx).count { it.absolute && it.key.size == 6 }
+        syncing = true; syncStatus = "Syncing keys with the Flipper SD…"
         scope.launch {
-            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            // Two-way: pull device-only keys into the phone store, then push the unified set back.
+            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val existing = fle.storageRead(RecoveredKeyStore.FIRMWARE_DICT_PATH)?.let { String(it, Charsets.US_ASCII) } ?: ""
-                val merged = RecoveredKeyStore.mergeFirmwareDict(existing, recs)
-                fle.storageWrite(RecoveredKeyStore.FIRMWARE_DICT_PATH, merged.toByteArray(Charsets.US_ASCII))
+                val device = RecoveredKeyStore.importFirmwareDict(existing)
+                val before = RecoveredKeyStore.load(ctx)
+                val unified = RecoveredKeyStore.addMissing(before, device)
+                val pulled = unified.size - before.size
+                if (pulled > 0) RecoveredKeyStore.save(ctx, unified)
+                val merged = RecoveredKeyStore.mergeFirmwareDict(existing, unified)
+                val ok = fle.storageWrite(RecoveredKeyStore.FIRMWARE_DICT_PATH, merged.toByteArray(Charsets.US_ASCII))
+                ok to pulled
             }
             syncing = false
-            syncStatus = if (ok) "✓ Synced $absCount key(s) to ${RecoveredKeyStore.FIRMWARE_DICT_PATH}" else "Push failed — is the SD writable?"
+            val (ok, pulled) = res
+            syncStatus = if (ok) "✓ Synced — pushed $phoneAbs key(s), pulled $pulled new from the device."
+                else "Push failed — is the SD writable?"
         }
     }
     // Phase is derived from the shared CrackState, which lives in the foreground service — so the
@@ -786,7 +793,7 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
                 .clickable(enabled = !syncing) { syncKeys() }.padding(vertical = 13.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(if (syncing) "SYNCING…" else "SYNC RECOVERED KEYS → FLIPPER SD", color = Valkyrie.fg,
+            Text(if (syncing) "SYNCING…" else "SYNC KEYS ↔ FLIPPER SD", color = Valkyrie.fg,
                 fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.sp)
         }
         syncStatus?.let {

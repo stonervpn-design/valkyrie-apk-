@@ -3,6 +3,7 @@ package com.valkyrie.companion
 import com.valkyrie.companion.RecoveredKeyStore.Record
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,5 +58,33 @@ class RecoveredKeyExportTest {
         val existing = "# a\n# b\n01020304 112233445566 1 -\n"
         val out = RecoveredKeyStore.mergeFirmwareDict(existing, listOf(abs(0x99999999, "AABBCCDDEEFF", 0)))
         assertEquals(listOf("01020304 112233445566 1 -", "99999999 AABBCCDDEEFF 0 -"), dataLines(out))
+    }
+
+    @Test fun importsAbsoluteKeysAndSkipsSeedOnlyAndGarbage() {
+        val text = "# header\n75E1D628 A39F2C9E05A3 42 -\nAABBCCDD - - 12345678\n0102 badkeyhere 0 -\n"
+        val recs = RecoveredKeyStore.importFirmwareDict(text)
+        assertEquals(1, recs.size)
+        val r = recs[0]
+        assertEquals(0x75E1D628L, r.uid and 0xFFFFFFFFL)
+        assertEquals("A39F2C9E05A3", r.key.joinToString("") { "%02X".format(it) })
+        assertTrue(r.absolute); assertEquals(42, r.epoch)
+    }
+
+    @Test fun importExportRoundTripPreservesAbsoluteLines() {
+        val recs = listOf(abs(0x75E1D628, "A39F2C9E05A3", 0), abs(0xAABBCCDD, "010203040506", 7))
+        val dict = RecoveredKeyStore.exportFirmwareDict(recs)
+        val reimported = RecoveredKeyStore.importFirmwareDict(dict)
+        assertEquals(dataLines(dict).toSet(), dataLines(RecoveredKeyStore.exportFirmwareDict(reimported)).toSet())
+    }
+
+    @Test fun addMissingAddsDeviceOnlyKeysAndKeepsPhoneVersion() {
+        val phone = listOf(abs(0x75E1D628, "A39F2C9E05A3", 0))           // phone already has this car
+        val device = listOf(abs(0x75E1D628, "FFFFFFFFFFFF", 9), abs(0xAABBCCDD, "010203040506", 1)) // device: dup + new
+        val merged = RecoveredKeyStore.addMissing(phone, device)
+        assertEquals(2, merged.size)
+        // phone's record for the shared uid is unchanged (not overwritten by the device's)
+        assertEquals("A39F2C9E05A3", RecoveredKeyStore.find(merged, 0x75E1D628)!!.key.joinToString("") { "%02X".format(it) })
+        // the device-only key was pulled in
+        assertNotNull(RecoveredKeyStore.find(merged, 0xAABBCCDD))
     }
 }

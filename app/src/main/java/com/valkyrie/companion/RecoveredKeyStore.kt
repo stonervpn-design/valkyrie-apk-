@@ -97,6 +97,29 @@ object RecoveredKeyStore {
         return sb.toString()
     }
 
+    /** Parse a firmware dict into absolute-key records (device → phone). Seed-only / malformed lines skipped. */
+    fun importFirmwareDict(text: String): List<Record> {
+        val out = ArrayList<Record>()
+        for (raw in text.lineSequence()) {
+            val line = raw.trim()
+            if (line.isEmpty() || line.startsWith("#")) continue
+            val tok = line.split(Regex("\\s+"))
+            if (tok.size < 2) continue
+            val uid = runCatching { tok[0].toLong(16) }.getOrNull() ?: continue
+            val keyHex = tok[1]
+            if (keyHex.length != 12 || !keyHex.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) continue
+            val key = ByteArray(6) { keyHex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+            out.add(Record(uid, key, true, tok.getOrNull(2)?.toIntOrNull() ?: 0, 0, 0, 0))
+        }
+        return out
+    }
+
+    /** Add [incoming] records only for UIDs not already in [existing] — existing wins (richer metadata). */
+    fun addMissing(existing: List<Record>, incoming: List<Record>): List<Record> {
+        val have = existing.map { it.uid and 0xFFFFFFFFL }.toSet()
+        return existing + incoming.filterNot { (it.uid and 0xFFFFFFFFL) in have }
+    }
+
     /** Insert [r], replacing any existing record for the same uid (newest wins — never appends a dupe). */
     fun upsert(existing: List<Record>, r: Record): List<Record> =
         existing.filterNot { (it.uid and 0xFFFFFFFFL) == (r.uid and 0xFFFFFFFFL) } + r
