@@ -19,10 +19,19 @@ object WpaCrack {
      *  so the CPU and GPU test the exact same candidate set). */
     fun wpaLenOk(w: String): Boolean = w.toByteArray(Charsets.UTF_8).size in 8..63
 
-    /** PMK = PBKDF2-HMAC-SHA1(passphrase, ssid, 4096, 32). Hand-rolled so it matches hashcat/hashlib
-     *  exactly (JCE's PBKDF2WithHmacSHA1 char[] handling is encoding-ambiguous for some inputs). */
-    fun pmk(passphrase: String, ssid: ByteArray): ByteArray =
-        pbkdf2HmacSha1(passphrase.toByteArray(Charsets.UTF_8), ssid, 4096, 32)
+    /** PMK = PBKDF2-HMAC-SHA1(passphrase, ssid, 4096, 32). Prefers the native tight-loop derivation
+     *  (hardware SHA1, no per-iteration JCE churn) when libvalkyriesolver is loaded; falls back to the
+     *  hand-rolled JCE loop otherwise. Both match hashcat/hashlib exactly (host-KAT'd vs hashlib). */
+    fun pmk(passphrase: String, ssid: ByteArray): ByteArray {
+        val pw = passphrase.toByteArray(Charsets.UTF_8)
+        if (NativeSolver.available) {
+            try {
+                val k = NativeSolver.pbkdf2Sha1(pw, ssid, 4096, 32)
+                if (k != null && k.size == 32) return k
+            } catch (_: Throwable) { /* fall through to JCE */ }
+        }
+        return pbkdf2HmacSha1(pw, ssid, 4096, 32)
+    }
 
     /** PMKID = HMAC-SHA1(PMK, "PMK Name" || AP_MAC || STA_MAC) truncated to 16 bytes. */
     fun pmkid(pmk: ByteArray, apMac: ByteArray, staMac: ByteArray): ByteArray {

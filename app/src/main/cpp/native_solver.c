@@ -1,8 +1,39 @@
 #include <jni.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include "fiat_bridge.h"
 #include "hitag2_seed.h"
 #include "psa_seed.h"
+#include "wpa_pbkdf2.h"
+
+// PBKDF2-HMAC-SHA1(password, salt, iterations, dkLen) in tight C (hardware SHA1 when available).
+// Replaces the Kotlin JCE 4096-iteration loop for WPA PMK derivation. Returns dkLen bytes.
+JNIEXPORT jbyteArray JNICALL
+Java_com_valkyrie_companion_NativeSolver_pbkdf2Sha1(JNIEnv* env, jobject thiz,
+    jbyteArray jpw, jbyteArray jsalt, jint iterations, jint dkLen) {
+    (void)thiz;
+    if (dkLen <= 0 || dkLen > 1024) return NULL;
+    static int inited = 0;
+    if (!inited) { wpa_pbkdf2_init(); inited = 1; }
+    jsize pwn = (*env)->GetArrayLength(env, jpw);
+    jsize sn = (*env)->GetArrayLength(env, jsalt);
+    jbyte* pw = (*env)->GetByteArrayElements(env, jpw, NULL);
+    jbyte* salt = (*env)->GetByteArrayElements(env, jsalt, NULL);
+    uint8_t* out = (uint8_t*)malloc((size_t)dkLen);
+    if (!out) {
+        (*env)->ReleaseByteArrayElements(env, jpw, pw, JNI_ABORT);
+        (*env)->ReleaseByteArrayElements(env, jsalt, salt, JNI_ABORT);
+        return NULL;
+    }
+    wpa_pbkdf2_hmac_sha1((const uint8_t*)pw, (size_t)pwn, (const uint8_t*)salt, (size_t)sn,
+                         (uint32_t)iterations, out, (size_t)dkLen);
+    (*env)->ReleaseByteArrayElements(env, jpw, pw, JNI_ABORT);
+    (*env)->ReleaseByteArrayElements(env, jsalt, salt, JNI_ABORT);
+    jbyteArray res = (*env)->NewByteArray(env, dkLen);
+    (*env)->SetByteArrayRegion(env, res, 0, dkLen, (const jbyte*)out);
+    free(out);
+    return res;
+}
 
 extern int fiat_recover(uint32_t uid, int n, const int* btn, const int* ctrl,
                         const uint32_t* hop, int threads, uint8_t out[6]);

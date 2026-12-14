@@ -49,6 +49,13 @@ object NativeSolver {
     external fun seedForge(serial: Int, cnt: Int, btn: Int, seed: Int): ByteArray
 
     /**
+     * PBKDF2-HMAC-SHA1(password, salt, iterations, dkLen) in native C — the whole derivation in one
+     * JNI call (hardware ARMv8 SHA1 when the CPU has it, self-tested; scalar fallback otherwise).
+     * Used for WPA PMK derivation to avoid the Kotlin loop's per-iteration JCE/JNI churn.
+     */
+    external fun pbkdf2Sha1(password: ByteArray, salt: ByteArray, iterations: Int, dkLen: Int): ByteArray?
+
+    /**
      * PSA GROUP (TEA) FULL 32-bit seed recovery — searches the whole seed space in both
      * BF1 and BF2 derivations (not the old narrow 0x23/0xF3 windows). Blocking — call off
      * the main thread, poll [psaScanned] for progress, [psaCancel] to abort.
