@@ -55,7 +55,10 @@ suspend fun mfkey32Collect(c: ChameleonBle, onLine: (String) -> Unit, onStatus: 
     onDone()
 }
 
-// ================= nested acquire (weak-PRNG; save nonces, crack on PC) =================
+// ================= nested acquire + ON-DEVICE crack (weak-PRNG) =================
+// Known key = default FF on sector 0 (block 0, KEY_A); target = block 4 KEY_A. Collects nested
+// samples, recovers the target key on the phone (crapto1), and validates each candidate against
+// the card by auth. nested.txt is still written as a PC fallback.
 suspend fun nestedAcquire(c: ChameleonBle, onLine: (String) -> Unit, onStatus: (String) -> Unit, onDone: () -> Unit) {
     readerMode(c)
     if (c.cmd(P.HF14A_SCAN, null, 3000).first != HF_OK) { onStatus("No card on the antenna."); onDone(); return }
@@ -63,19 +66,44 @@ suspend fun nestedAcquire(c: ChameleonBle, onLine: (String) -> Unit, onStatus: (
     val prng = if (pst == HF_OK && pd != null && pd.isNotEmpty()) pd[0].toInt() and 0xFF else 0xFF
     if (prng != P.PRNG_WEAK) { onStatus("PRNG=$prng - nested needs a weak-PRNG card (1)."); onDone(); return }
     val key = ByteArray(6) { 0xFF.toByte() }
+    val targetBlock = 4
     val (dst, dd) = c.cmd(P.MF1_DETECT_NT_DIST, P.mf1NtDist(P.KEY_A, 0, key), 2500)
     val nd = if (dst == HF_OK && dd != null) P.parseNtDist(dd) else null
     if (nd == null) { onStatus("nt-distance failed (need default key FF on sector 0)."); onDone(); return }
     onLine("UID %08X  dist %d".format(nd.uid, nd.dist))
-    exportText("nested.txt", "# uid %08X dist %d knownA blk0 targetA blk4\n".format(nd.uid, nd.dist))
-    var saved = 0
+    exportText("nested.txt", "# uid %08X dist %d knownA blk0 targetA blk%d\n".format(nd.uid, nd.dist, targetBlock))
+    val nt1 = ArrayList<Int>(); val nt2 = ArrayList<Int>(); val par = ArrayList<Byte>()
     for (s in 0 until 4) {
-        val (nst, nr) = c.cmd(P.MF1_NESTED_ACQUIRE, P.mf1Nested(P.KEY_A, 0, key, P.KEY_A, 4), 3000)
+        val (nst, nr) = c.cmd(P.MF1_NESTED_ACQUIRE, P.mf1Nested(P.KEY_A, 0, key, P.KEY_A, targetBlock), 3000)
         if (nst != HF_OK || nr == null) continue
-        for (set in P.parseNested(nr)) { exportText("nested.txt", "%08X %08X %02X\n".format(set.nt1, set.nt2, set.par)); saved++ }
+        for (set in P.parseNested(nr)) {
+            exportText("nested.txt", "%08X %08X %02X\n".format(set.nt1, set.nt2, set.par))
+            nt1.add(set.nt1.toInt()); nt2.add(set.nt2.toInt()); par.add(set.par.toByte())
+        }
     }
-    onLine("nested sets: $saved (saved nested.txt)")
-    onStatus(if (saved > 0) "Acquired - crack nested.txt on PC (nested solver)." else "Acquire failed.")
+    onLine("nested sets: ${nt1.size}")
+    if (nt1.size < 2) { onStatus("Need >=2 nested sets - try again on the antenna."); onDone(); return }
+    if (!ChamCrypto.available) { onStatus("Acquired - native crypto unavailable, crack nested.txt on PC."); onDone(); return }
+    onStatus("Cracking on-device (${nt1.size} sets)...")
+    val cands = withContext(Dispatchers.Default) {
+        ChamCrypto.nested(nd.uid.toInt(), nd.dist.toInt(), nt1.toIntArray(), nt2.toIntArray(), par.toByteArray(), nt1.size)
+    } ?: LongArray(0)
+    if (cands.isEmpty()) { onStatus("No candidates - acquire more sets and retry."); onDone(); return }
+    onLine("candidate keys: ${cands.size}")
+    // Validate each candidate against the card (auth block `targetBlock`, KEY_A).
+    var found = -1L
+    for (k in cands) {
+        val kb = ByteArray(6) { i -> ((k ushr (8 * (5 - i))) and 0xFF).toByte() }
+        val (ast, _) = c.cmd(P.MF1_AUTH_ONE_KEY_BLOCK, P.mf1Auth(P.KEY_A, targetBlock, kb), 2500)
+        if (ast == HF_OK) { found = k; break }
+    }
+    if (found >= 0) {
+        onLine("KEY A block %d: %012X [VALIDATED]".format(targetBlock, found))
+        onStatus("Nested recovered + validated the key on-device.")
+    } else {
+        onLine("best candidate: %012X".format(cands[0]))
+        onStatus("Recovered ${cands.size} candidate(s) but none auth'd - acquire more sets.")
+    }
     onDone()
 }
 

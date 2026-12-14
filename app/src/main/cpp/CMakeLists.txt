@@ -10,6 +10,7 @@ target_compile_options(valkyriesolver PRIVATE -O3 -fno-strict-aliasing)
 add_library(chamcrypto SHARED
     cham/cham_jni.cpp
     cham/signal/darkside.cpp
+    cham/signal/nested.cpp
     cham/signal/mfkey32_lowmem.cpp
     cham/signal/crapto1/crapto1.c
     cham/signal/crapto1/crypto1.c

@@ -18,4 +18,12 @@ object ChamCrypto {
      */
     external fun darkside(uid: IntArray, nt: IntArray, nr: IntArray, ar: IntArray,
                           par: ByteArray, ks: ByteArray, nrounds: Int): LongArray?
+
+    /**
+     * nested (plain, PRNG_WEAK): recover candidate 48-bit target-sector keys from >=2 acquire
+     * samples. nt1/nt2 are per-sample reference/encrypted nonces; par holds 3 parity bits each
+     * (bits 0..2). dist = nominal PRNG distance (from DETECT_NT_DIST). Validate each key by auth.
+     * Fast (ms-seconds); still run off the main thread.
+     */
+    external fun nested(uid: Int, dist: Int, nt1: IntArray, nt2: IntArray, par: ByteArray, nsets: Int): LongArray?
 }

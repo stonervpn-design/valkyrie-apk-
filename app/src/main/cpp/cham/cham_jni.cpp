@@ -5,6 +5,7 @@
 #include <cstring>
 #include "signal/mfkey32_lowmem.h"
 #include "signal/darkside.h"
+#include "signal/nested.h"
 
 extern "C" {
 
@@ -53,6 +54,37 @@ Java_com_valkyrie_companion_ChamCrypto_darkside(JNIEnv* env, jobject,
     env->ReleaseIntArrayElements(jar, ar, JNI_ABORT);
     env->ReleaseByteArrayElements(jpar, par, JNI_ABORT);
     env->ReleaseByteArrayElements(jks, ks, JNI_ABORT);
+
+    if (n <= 0) return env->NewLongArray(0);
+    jlongArray out = env->NewLongArray(n);
+    jlong tmp[32];
+    for (int i = 0; i < n && i < 32; ++i) tmp[i] = (jlong)keys[i];
+    env->SetLongArrayRegion(out, 0, n, tmp);
+    return out;
+}
+
+// nested: plain-nested (PRNG_WEAK) recovery from >=2 acquire samples -> candidate 48-bit keys.
+// nt1/nt2 are nsets ints each; par is nsets bytes (3 parity bits in bits 0..2). Validate each key.
+JNIEXPORT jlongArray JNICALL
+Java_com_valkyrie_companion_ChamCrypto_nested(JNIEnv* env, jobject,
+        jint uid, jint dist, jintArray jnt1, jintArray jnt2, jbyteArray jpar, jint nsets) {
+    if (nsets <= 0 || nsets > 32) return env->NewLongArray(0);
+    jint *nt1 = env->GetIntArrayElements(jnt1, nullptr);
+    jint *nt2 = env->GetIntArrayElements(jnt2, nullptr);
+    jbyte *par = env->GetByteArrayElements(jpar, nullptr);
+
+    onyx::ChNestedSet sets[32];
+    for (int i = 0; i < nsets; ++i) {
+        sets[i].nt1 = (uint32_t)nt1[i];
+        sets[i].nt2 = (uint32_t)nt2[i];
+        sets[i].par = (uint8_t)par[i];
+    }
+    uint64_t keys[32];
+    int n = onyx::nested_recover((uint32_t)uid, (uint32_t)dist, sets, nsets, keys, 32);
+
+    env->ReleaseIntArrayElements(jnt1, nt1, JNI_ABORT);
+    env->ReleaseIntArrayElements(jnt2, nt2, JNI_ABORT);
+    env->ReleaseByteArrayElements(jpar, par, JNI_ABORT);
 
     if (n <= 0) return env->NewLongArray(0);
     jlongArray out = env->NewLongArray(n);
