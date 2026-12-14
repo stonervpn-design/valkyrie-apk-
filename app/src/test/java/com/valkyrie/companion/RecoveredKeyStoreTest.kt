@@ -54,6 +54,33 @@ class RecoveredKeyStoreTest {
     }
 
     @Test
+    fun removeDropsMatchingUidAndKeepsOrderOfOthers() {
+        val a = rec(0x11112222L, epoch = 1)
+        val b = rec(0x75E1D628L, epoch = 2)
+        val c = rec(0x33334444L, epoch = 3)
+        val out = RecoveredKeyStore.remove(listOf(a, b, c), 0x75E1D628L)
+        assertEquals(2, out.size)
+        assertNull(RecoveredKeyStore.find(out, 0x75E1D628L))
+        assertEquals(1, out[0].epoch) // order of survivors preserved
+        assertEquals(3, out[1].epoch)
+    }
+
+    @Test
+    fun removeMasksUidToLow32Bits() {
+        val b = rec(0x75E1D628L, epoch = 2)
+        // caller passes a uid with junk high bits set; must still match the 32-bit-stored record
+        val out = RecoveredKeyStore.remove(listOf(b), -0x8A1E29D8L /* 0xFFFFFFFF_75E1D628 */)
+        assertTrue(out.isEmpty())
+    }
+
+    @Test
+    fun removeAbsentUidLeavesListUnchanged() {
+        val list = listOf(rec(0x11112222L), rec(0x33334444L))
+        val out = RecoveredKeyStore.remove(list, 0xDEADBEEFL)
+        assertEquals(2, out.size)
+    }
+
+    @Test
     fun reproducesAllTrueWhenEveryFrameMatches() {
         val r = rec(0x75E1D628L)
         val btn = intArrayOf(2, 2, 2)

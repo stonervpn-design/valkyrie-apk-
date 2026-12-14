@@ -655,6 +655,8 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
     var syncStatus by remember { mutableStateOf<String?>(null) }
     var syncing by remember { mutableStateOf(false) }
     var exportStatus by remember { mutableStateOf<String?>(null) }
+    // Bumped on delete to re-read the saved-keys list from disk.
+    var savedRefresh by remember { mutableStateOf(0) }
     val groups = loaded?.groupBy { it.uid } ?: emptyMap()
 
     val demoTraces = remember {
@@ -821,6 +823,50 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
         }
         exportStatus?.let {
             Text(it, color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 11.sp, lineHeight = 15.sp)
+        }
+        // Saved keys on this phone — view what's cached and forget any entry (e.g. a test fob).
+        val savedKeys = remember(savedRefresh) { RecoveredKeyStore.load(ctx) }
+        if (savedKeys.isNotEmpty()) {
+            ValkyrieCard {
+                Column {
+                    Eyebrow("Saved keys (${savedKeys.size})")
+                    Spacer(Modifier.height(8.dp))
+                    savedKeys.forEachIndexed { i, r ->
+                        val keyHex = r.key.joinToString("") { "%02X".format(it) }
+                        val kind = if (r.absolute) "absolute · epoch ${r.epoch}" else "clone · btn ${r.f0btn} cnt ${r.f0ctrl}"
+                        val age = when {
+                            r.ts <= 0L -> ""
+                            else -> {
+                                val d = (System.currentTimeMillis() - r.ts).coerceAtLeast(0L)
+                                val h = d / 3_600_000L
+                                " · " + when {
+                                    h >= 48 -> "${h / 24}d ago"
+                                    h >= 1 -> "${h}h ago"
+                                    else -> "${d / 60_000L}m ago"
+                                }
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 7.dp, horizontal = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("0x%08X".format(r.uid and 0xFFFFFFFFL), color = Valkyrie.fg,
+                                    fontFamily = ValkyrieMono, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("$keyHex · $kind$age", color = Valkyrie.muted,
+                                    fontFamily = ValkyrieMono, fontSize = 10.sp, lineHeight = 14.sp)
+                            }
+                            Text("FORGET", color = Valkyrie.amber, fontFamily = ValkyrieMono,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                    .clickable { RecoveredKeyStore.forget(ctx, r.uid); savedRefresh++ }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp))
+                        }
+                        if (i < savedKeys.lastIndex)
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Valkyrie.line2))
+                    }
+                }
+            }
         }
         if (groups.size > 1) {
             ValkyrieCard {

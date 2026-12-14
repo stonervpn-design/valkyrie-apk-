@@ -154,6 +154,10 @@ object RecoveredKeyStore {
     fun upsert(existing: List<Record>, r: Record): List<Record> =
         existing.filterNot { (it.uid and 0xFFFFFFFFL) == (r.uid and 0xFFFFFFFFL) } + r
 
+    /** Drop the record for [uid] (32-bit masked); survivors keep their order. Absent uid → unchanged. */
+    fun remove(existing: List<Record>, uid: Long): List<Record> =
+        existing.filterNot { (it.uid and 0xFFFFFFFFL) == (uid and 0xFFFFFFFFL) }
+
     fun find(records: List<Record>, uid: Long): Record? =
         records.firstOrNull { (it.uid and 0xFFFFFFFFL) == (uid and 0xFFFFFFFFL) }
 
@@ -194,6 +198,13 @@ object RecoveredKeyStore {
     /** Load, upsert the new record, save. Returns the updated list. */
     fun record(ctx: Context, r: Record): List<Record> {
         val updated = upsert(load(ctx), r)
+        save(ctx, updated)
+        return updated
+    }
+
+    /** Load, drop [uid], save. Returns the updated list. */
+    fun forget(ctx: Context, uid: Long): List<Record> {
+        val updated = remove(load(ctx), uid)
         save(ctx, updated)
         return updated
     }
