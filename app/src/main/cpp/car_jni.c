@@ -7,6 +7,14 @@
 #include "dst40.h"
 #include "dst80.h"
 #include "aut64.h"
+#include "iclass.h"
+
+// Copy an 8-byte jbyteArray into buf; returns 0 on wrong length.
+static int get8(JNIEnv* env, jbyteArray a, uint8_t* buf) {
+    if ((*env)->GetArrayLength(env, a) != 8) return 0;
+    (*env)->GetByteArrayRegion(env, a, 0, 8, (jbyte*)buf);
+    return 1;
+}
 
 static volatile int   g_car_cancel = 0;
 static volatile uint64_t g_car_scanned = 0;
@@ -63,6 +71,42 @@ Java_com_valkyrie_companion_CarCipher_aut64Encrypt(JNIEnv* env, jobject thiz, jb
 JNIEXPORT jbyteArray JNICALL
 Java_com_valkyrie_companion_CarCipher_aut64Decrypt(JNIEnv* env, jobject thiz, jbyteArray k, jbyteArray b) {
     (void)thiz; return aut64_apply(env, k, b, 1);
+}
+
+// ---- HID iClass / Picopass legacy ----
+JNIEXPORT jbyteArray JNICALL
+Java_com_valkyrie_companion_CarCipher_iclassDiversify(JNIEnv* env, jobject thiz, jbyteArray jcsn, jbyteArray jmaster) {
+    (void)thiz;
+    uint8_t csn[8], master[8], out[8];
+    if (!get8(env, jcsn, csn) || !get8(env, jmaster, master)) return NULL;
+    iclass_diversify_key(csn, master, out);
+    jbyteArray r = (*env)->NewByteArray(env, 8); (*env)->SetByteArrayRegion(env, r, 0, 8, (const jbyte*)out); return r;
+}
+JNIEXPORT jbyteArray JNICALL
+Java_com_valkyrie_companion_CarCipher_iclassEliteDiversify(JNIEnv* env, jobject thiz, jbyteArray jcsn, jbyteArray jcustom) {
+    (void)thiz;
+    uint8_t csn[8], custom[8], out[8];
+    if (!get8(env, jcsn, csn) || !get8(env, jcustom, custom)) return NULL;
+    iclass_elite_diversify_key(csn, custom, out);
+    jbyteArray r = (*env)->NewByteArray(env, 8); (*env)->SetByteArrayRegion(env, r, 0, 8, (const jbyte*)out); return r;
+}
+JNIEXPORT jbyteArray JNICALL
+Java_com_valkyrie_companion_CarCipher_iclassDoMac(JNIEnv* env, jobject thiz, jbyteArray jccnr, jbyteArray jdiv) {
+    (void)thiz;
+    if ((*env)->GetArrayLength(env, jccnr) != 12) return NULL;
+    uint8_t ccnr[12], div[8], mac[4];
+    (*env)->GetByteArrayRegion(env, jccnr, 0, 12, (jbyte*)ccnr);
+    if (!get8(env, jdiv, div)) return NULL;
+    iclass_do_mac(ccnr, div, mac);
+    jbyteArray r = (*env)->NewByteArray(env, 4); (*env)->SetByteArrayRegion(env, r, 0, 4, (const jbyte*)mac); return r;
+}
+JNIEXPORT jbyteArray JNICALL
+Java_com_valkyrie_companion_CarCipher_iclassWithParity(JNIEnv* env, jobject thiz, jbyteArray jkey) {
+    (void)thiz;
+    uint8_t in[8], out[8];
+    if (!get8(env, jkey, in)) return NULL;
+    iclass_with_des_parity(in, out);
+    jbyteArray r = (*env)->NewByteArray(env, 8); (*env)->SetByteArrayRegion(env, r, 0, 8, (const jbyte*)out); return r;
 }
 
 JNIEXPORT jlong JNICALL

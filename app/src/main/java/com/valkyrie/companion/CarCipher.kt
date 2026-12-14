@@ -46,6 +46,20 @@ object CarCipher {
     /** AUT64-decrypt an 8-byte block under a 16-byte packed key. Inverse of [aut64Encrypt]. */
     external fun aut64Decrypt(packedKey: ByteArray, block: ByteArray): ByteArray?
 
+    // ---- HID iClass / Picopass legacy (DES-based key diversification + CHECK MAC) ----
+
+    /** Standard-Security diversified key: hash0(DES_ECB(master_key, csn)). csn/master/out = 8 bytes. */
+    external fun iclassDiversify(csn: ByteArray, masterKey: ByteArray): ByteArray?
+
+    /** Elite ("high security") diversified key from an 8-byte dealer custom key (hash2+hash1+diversify). */
+    external fun iclassEliteDiversify(csn: ByteArray, customKey: ByteArray): ByteArray?
+
+    /** CHECK-command 4-byte MAC: 12-byte reader challenge||nonce + 8-byte diversified key. */
+    external fun iclassDoMac(ccNr: ByteArray, divKey: ByteArray): ByteArray?
+
+    /** Apply odd DES parity to an 8-byte key (needed on the published HID default key before use). */
+    external fun iclassWithParity(key8: ByteArray): ByteArray?
+
     /** Keys tried so far by the running brute (progress). */
     external fun carScanned(): Long
 
