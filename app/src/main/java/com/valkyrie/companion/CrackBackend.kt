@@ -66,4 +66,40 @@ object CpuCrackBackend : CrackBackend {
         onProgress(tested.get())
         found.get()
     }
+
+    /**
+     * Dictionary-crack a 4-way EAPOL handshake across all cores. Mirrors [crackPmkid]'s lane split and
+     * reuses the single-threaded [WpaCrack] primitives per candidate (PMK→KCK→MIC), so the result is
+     * identical to [WpaCrack.crackEapol] but fanned out instead of sequential. Returns the passphrase
+     * or null; unsupported handshakes (keyver outside 1..3) return null, same as the oracle.
+     */
+    suspend fun crackEapol(
+        target: WpaCrack.EapolTarget,
+        words: List<String>,
+        onProgress: (Int) -> Unit,
+    ): String? = coroutineScope {
+        if (!target.supported) return@coroutineScope null
+        val found = AtomicReference<String?>(null)
+        val tested = AtomicInteger(0)
+        (0 until threads).map { lane ->
+            async(Dispatchers.Default) {
+                var i = lane
+                while (i < words.size) {
+                    if (found.get() != null) break
+                    val w = words[i]
+                    i += threads
+                    if (!WpaCrack.wpaLenOk(w)) continue
+                    val n = tested.incrementAndGet()
+                    if (n % 200 == 0) onProgress(n)
+                    val mic = WpaCrack.eapolMic(WpaCrack.kck(w, target), target.eapol, target.keyver)
+                    if (mic != null && mic.contentEquals(target.mic)) {
+                        found.compareAndSet(null, w)
+                        break
+                    }
+                }
+            }
+        }.awaitAll()
+        onProgress(tested.get())
+        found.get()
+    }
 }

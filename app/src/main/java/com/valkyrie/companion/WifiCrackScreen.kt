@@ -152,10 +152,10 @@ fun WifiCrackScreen(onClose: () -> Unit) {
                     status = "Key version ${eap.keyver} (802.11w / AES-CMAC) isn't supported yet — crack a PMKID instead."
                     return
                 }
-                status = "Cracking ${eap.ssidText} (4-way EAPOL) · CPU…"
+                status = "Cracking ${eap.ssidText} (4-way EAPOL) · ${CpuCrackBackend.name}…"
                 scope.launch {
                     val hit = withContext(Dispatchers.Default) {
-                        WpaCrack.crackEapol(eap, words.asSequence()) { n -> tested = n; nowMs = System.currentTimeMillis() }
+                        CpuCrackBackend.crackEapol(eap, words) { n -> tested = n; nowMs = System.currentTimeMillis() }
                     }
                     busy = false; nowMs = System.currentTimeMillis(); result = hit ?: ""
                     status = if (hit != null) "Cracked ${eap.ssidText}." else "Exhausted ${words.size} candidates — not in this list."
