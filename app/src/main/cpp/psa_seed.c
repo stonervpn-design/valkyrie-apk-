@@ -100,76 +100,115 @@ static uint16_t crc16(const uint8_t* b, int n) {
     return c;
 }
 
-/* ---- threaded full-space search ---- */
+/* ---- priority-ordered, work-stealing full-space search ----
+ *
+ * The seed's top byte is arbitrary but, in practice, clusters on a handful of
+ * values. We scan the 256 top-byte windows in PRIORITY order (observed device
+ * bytes first) via a shared logical cursor: all threads cooperate on the most
+ * likely windows first and early-exit on a hit. The space covered is still the
+ * full 2^32 (every top byte is in the order list exactly once), so correctness
+ * is identical to a linear scan — only the expected time drops, sharply, for the
+ * common remotes. Worst case (an unseen top byte) is unchanged.
+ */
+#define PSA_CHUNK (1u << 20) /* counters claimed per cursor grab; divides 2^24 evenly (no window straddle) */
+
+/* Top bytes seen on real PSA type-0x36 remotes, tried first; then the rest 0x00..0xFF. */
+static const uint8_t PSA_PRIO[] = {0x1C, 0x32, 0x3F, 0x06, 0xAB, 0xFF, 0xE2, 0x5D, 0x23, 0xF3};
+
+/* Fill order[256] with PSA_PRIO first, then every remaining byte in ascending order. */
+void psa_build_topbyte_order(uint8_t order[256]) {
+    uint8_t used[256] = {0};
+    int n = 0;
+    for(unsigned i = 0; i < sizeof(PSA_PRIO); i++) {
+        if(!used[PSA_PRIO[i]]) { order[n++] = PSA_PRIO[i]; used[PSA_PRIO[i]] = 1; }
+    }
+    for(int b = 0; b < 256; b++) {
+        if(!used[b]) order[n++] = (uint8_t)b;
+    }
+}
+
 typedef struct {
     uint32_t w0, w1;
-    uint32_t start, end; /* half-open counter stripe */
-    int bf1;             /* 1 = BF1 derivation, 0 = BF2 */
-    PsaSched* sched;     /* BF1 schedule (shared) */
-    volatile int* found; /* shared stop flag */
+    int bf1;                   /* 1 = BF1 derivation, 0 = BF2 */
+    const PsaSched* sched;     /* BF1 schedule (shared) */
+    const uint8_t* order;      /* 256 top bytes, priority order (shared) */
+    volatile uint64_t* cursor; /* shared next-logical-index to claim (0..2^32) */
+    volatile int* found;       /* shared stop flag */
     volatile int* cancel;
-    uint64_t* scanned;   /* shared atomic-ish progress (GCC __atomic) */
-    PsaSeedResult* out;  /* written under found CAS */
+    uint64_t* scanned;         /* shared running candidate count (GCC __atomic) */
+    PsaSeedResult* out;        /* written under found CAS */
 } PsaWorker;
 
 static void* psa_worker(void* arg) {
     PsaWorker* w = arg;
-    uint64_t local = 0;
-    for(uint32_t c = w->start;; c++) {
-        if((c & 0xFFFF) == 0) {
-            __atomic_add_fetch(w->scanned, local, __ATOMIC_RELAXED);
-            local = 0;
-            if(__atomic_load_n(w->found, __ATOMIC_RELAXED) ||
-               (w->cancel && __atomic_load_n(w->cancel, __ATOMIC_RELAXED)))
-                break;
-        }
-        uint32_t key[4];
-        if(w->bf1) {
-            uint32_t wk2 = BF1_U4, wk3 = c;
-            tea_enc_s(&wk2, &wk3, w->sched);
-            uint32_t wk0 = (c << 8) | 0x0E, wk1 = BF1_U5;
-            tea_enc_s(&wk0, &wk1, w->sched);
-            key[0] = wk0; key[1] = wk1; key[2] = wk2; key[3] = wk3;
-        } else {
-            key[0] = BF2K[0] ^ c; key[1] = BF2K[1] ^ c;
-            key[2] = BF2K[2] ^ c; key[3] = BF2K[3] ^ c;
-        }
-        uint32_t d0 = w->w0, d1 = w->w1;
-        psa_tea_dec(&d0, &d1, key);
-        if((c & 0xFFFFFF) == (d0 >> 8)) {
-            int ok;
+    const uint64_t TOTAL = 0x100000000ULL; /* 256 windows * 2^24 */
+    uint64_t local = 0;                    /* candidates since the last progress flush */
+    for(;;) {
+        if(__atomic_load_n(w->found, __ATOMIC_RELAXED) ||
+           (w->cancel && __atomic_load_n(w->cancel, __ATOMIC_RELAXED)))
+            break;
+        /* claim the next chunk of logical indices */
+        uint64_t base = __atomic_fetch_add(w->cursor, (uint64_t)PSA_CHUNK, __ATOMIC_RELAXED);
+        if(base >= TOTAL) break;
+        /* a chunk never straddles a window (PSA_CHUNK divides 2^24), so the top byte is fixed */
+        uint32_t topbyte = w->order[(uint32_t)(base >> 24)];
+        uint32_t off0 = (uint32_t)(base & 0xFFFFFF);
+        for(uint32_t j = 0; j < PSA_CHUNK; j++) {
+            uint32_t c = (topbyte << 24) | (off0 + j);
+            uint32_t key[4];
             if(w->bf1) {
-                ok = (teacrc(d0, d1) == (d1 & 0xFF));
+                uint32_t wk2 = BF1_U4, wk3 = c;
+                tea_enc_s(&wk2, &wk3, w->sched);
+                uint32_t wk0 = (c << 8) | 0x0E, wk1 = BF1_U5;
+                tea_enc_s(&wk0, &wk1, w->sched);
+                key[0] = wk0; key[1] = wk1; key[2] = wk2; key[3] = wk3;
             } else {
-                uint8_t cb[6] = {(uint8_t)((d0 >> 24) & 0xFF), (uint8_t)((d0 >> 16) & 0xFF),
-                                 (uint8_t)((d0 >> 8) & 0xFF),  (uint8_t)(d0 & 0xFF),
-                                 (uint8_t)((d1 >> 24) & 0xFF), (uint8_t)((d1 >> 16) & 0xFF)};
-                ok = (crc16(cb, 6) == ((((d1 >> 16) & 0xFF) << 8) | (d1 & 0xFF)));
+                key[0] = BF2K[0] ^ c; key[1] = BF2K[1] ^ c;
+                key[2] = BF2K[2] ^ c; key[3] = BF2K[3] ^ c;
             }
-            if(ok) {
-                /* first finder wins */
-                int expected = 0;
-                if(__atomic_compare_exchange_n(
-                       w->found, &expected, 1, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
-                    w->out->seed = c;
-                    w->out->d0 = d0;
-                    w->out->d1 = d1;
-                    w->out->bf_type = w->bf1 ? 1 : 2;
+            uint32_t d0 = w->w0, d1 = w->w1;
+            psa_tea_dec(&d0, &d1, key);
+            local++;
+            if((c & 0xFFFFFF) == (d0 >> 8)) {
+                int ok;
+                if(w->bf1) {
+                    ok = (teacrc(d0, d1) == (d1 & 0xFF));
+                } else {
+                    uint8_t cb[6] = {(uint8_t)((d0 >> 24) & 0xFF), (uint8_t)((d0 >> 16) & 0xFF),
+                                     (uint8_t)((d0 >> 8) & 0xFF),  (uint8_t)(d0 & 0xFF),
+                                     (uint8_t)((d1 >> 24) & 0xFF), (uint8_t)((d1 >> 16) & 0xFF)};
+                    ok = (crc16(cb, 6) == ((((d1 >> 16) & 0xFF) << 8) | (d1 & 0xFF)));
                 }
+                if(ok) {
+                    int expected = 0; /* first finder wins */
+                    if(__atomic_compare_exchange_n(
+                           w->found, &expected, 1, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
+                        w->out->seed = c;
+                        w->out->d0 = d0;
+                        w->out->d1 = d1;
+                        w->out->bf_type = w->bf1 ? 1 : 2;
+                    }
+                    __atomic_add_fetch(w->scanned, local, __ATOMIC_RELAXED);
+                    return NULL;
+                }
+            }
+            if((local & 0xFFFF) == 0) {
                 __atomic_add_fetch(w->scanned, local, __ATOMIC_RELAXED);
-                return NULL;
+                local = 0;
+                if(__atomic_load_n(w->found, __ATOMIC_RELAXED) ||
+                   (w->cancel && __atomic_load_n(w->cancel, __ATOMIC_RELAXED))) {
+                    return NULL;
+                }
             }
         }
-        local++;
-        if(c == w->end - 1) break; /* avoid wrap at 0xFFFFFFFF */
     }
     __atomic_add_fetch(w->scanned, local, __ATOMIC_RELAXED);
     return NULL;
 }
 
 static int run_phase(
-    uint32_t w0, uint32_t w1, int bf1, int nthreads, volatile int* cancel,
-    uint64_t* scanned, PsaSeedResult* out) {
+    uint32_t w0, uint32_t w1, int bf1, int nthreads, const uint8_t* order,
+    volatile int* cancel, uint64_t* scanned, PsaSeedResult* out) {
     if(nthreads < 1) nthreads = 1;
     if(nthreads > PSA_MAX_THREADS) nthreads = PSA_MAX_THREADS;
 
@@ -177,20 +216,14 @@ static int run_phase(
     if(bf1) tea_build(BF1K, &sched);
 
     volatile int found = 0;
+    volatile uint64_t cursor = 0;
     pthread_t th[PSA_MAX_THREADS];
     PsaWorker wk[PSA_MAX_THREADS];
-    /* span is the full 2^32; split into stripes. Use 64-bit math to place bounds. */
-    uint64_t span = 0x100000000ULL;
-    uint64_t step = span / (uint64_t)nthreads;
     for(int i = 0; i < nthreads; i++) {
         wk[i].w0 = w0; wk[i].w1 = w1; wk[i].bf1 = bf1;
-        wk[i].sched = &sched; wk[i].found = &found; wk[i].cancel = cancel;
+        wk[i].sched = &sched; wk[i].order = order; wk[i].cursor = &cursor;
+        wk[i].found = &found; wk[i].cancel = cancel;
         wk[i].scanned = scanned; wk[i].out = out;
-        uint64_t s = (uint64_t)i * step;
-        uint64_t e = (i == nthreads - 1) ? span : (uint64_t)(i + 1) * step;
-        wk[i].start = (uint32_t)s;
-        wk[i].end = (uint32_t)e; /* e==2^32 wraps to 0; worker's c==end-1 guard handles the top stripe */
-        if(e == span) wk[i].end = 0; /* sentinel: top stripe runs to 0xFFFFFFFF inclusive */
     }
     for(int i = 0; i < nthreads; i++) pthread_create(&th[i], NULL, psa_worker, &wk[i]);
     for(int i = 0; i < nthreads; i++) pthread_join(th[i], NULL);
@@ -206,10 +239,13 @@ int psa_seed_crack(
     __atomic_store_n(sc, (uint64_t)0, __ATOMIC_RELAXED);
     memset(out, 0, sizeof(*out));
 
-    int found = run_phase(w0, w1, 1, nthreads, cancel, sc, out);
+    uint8_t order[256];
+    psa_build_topbyte_order(order);
+
+    int found = run_phase(w0, w1, 1, nthreads, order, cancel, sc, out);
     if(found) return 1;
     if(cancel && *cancel) return 0;
 
-    found = run_phase(w0, w1, 0, nthreads, cancel, sc, out);
+    found = run_phase(w0, w1, 0, nthreads, order, cancel, sc, out);
     return found;
 }

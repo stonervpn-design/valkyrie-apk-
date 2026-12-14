@@ -22,6 +22,9 @@ typedef struct {
 void psa_tea_dec(uint32_t* v0, uint32_t* v1, const uint32_t* k);
 void psa_tea_enc(uint32_t* v0, uint32_t* v1, const uint32_t* k);
 
+/* Fill order[256] with the priority top-byte scan order (observed bytes first). */
+void psa_build_topbyte_order(uint8_t order[256]);
+
 /* Full 2^32 search, BF1 derivation then BF2. Returns 1 if found (fills *out),
  * 0 if exhausted or cancelled. *cancel (may be NULL) is polled; *scanned_out
  * (may be NULL) receives the running candidate count. */

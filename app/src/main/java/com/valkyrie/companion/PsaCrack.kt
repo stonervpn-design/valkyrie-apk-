@@ -28,6 +28,23 @@ object PsaCrack {
     private const val BF2_START = 0xF3000000.toInt()
     private const val BF2_END = 0xF4000000.toInt()
 
+    // Seed top bytes seen on real PSA type-0x36 remotes, scanned first; mirrors psa_seed.c PSA_PRIO.
+    private val PRIO = intArrayOf(0x1C, 0x32, 0x3F, 0x06, 0xAB, 0xFF, 0xE2, 0x5D, 0x23, 0xF3)
+
+    /**
+     * The 256 seed top bytes in scan-priority order: the observed bytes first, then the rest
+     * ascending. A permutation of 0..255, so the Kotlin fallback (like the native engine) covers the
+     * FULL 2^32 space — not just two windows — while hitting common remotes in the first few windows.
+     */
+    val topByteOrder: IntArray by lazy {
+        val seen = BooleanArray(256)
+        val order = IntArray(256)
+        var n = 0
+        for (p in PRIO) if (!seen[p]) { order[n++] = p; seen[p] = true }
+        for (b in 0..255) if (!seen[b]) order[n++] = b
+        order
+    }
+
     /** ok=false means exhausted the full space (or cancelled) with no hit. bfType 1=BF1, 2=BF2. */
     data class Result(val ok: Boolean, val counter: Int, val dv0: Int, val dv1: Int, val bfType: Int = 1)
 
@@ -186,8 +203,10 @@ object PsaCrack {
         else Result(false, 0, 0, 0)
     }
 
-    // Legacy windowed fallback (only reached if libvalkyriesolver failed to load).
-    private fun crackKotlinWindows(
+    // Pure-Kotlin full-space fallback (only reached if libvalkyriesolver failed to load). `internal`
+    // so it can be unit-tested directly without touching the native/GPU objects (whose static init
+    // calls android.util.Log, unavailable on the JVM test runtime).
+    internal fun crackKotlinWindows(
         w0: Int, w1: Int, threads: Int, cancel: AtomicBoolean, onProgress: ((Long, Long) -> Unit)?,
     ): Result {
         val tested = AtomicLong(0)
@@ -203,26 +222,29 @@ object PsaCrack {
             } catch (_: InterruptedException) {}
         }.also { it.isDaemon = true; it.start() } else null
 
-        for (window in listOf(Triple(BF1_START, BF1_END, true), Triple(BF2_START, BF2_END, false))) {
-            val (start, end, bf1) = window
-            val found = AtomicBoolean(false)
-            val out = AtomicReference<IntArray?>(null)
-            val span = 0x01000000
-            val step = span / threads
-            val workers = ArrayList<Thread>(threads)
-            for (ti in 0 until threads) {
-                val s = start + ti * step
-                val e = if (ti == threads - 1) end else start + (ti + 1) * step
-                workers += Thread { scanRange(w0, w1, s, e, bf1, found, cancel, tested, out) }
+        // Full 2^32, priority-ordered: BF1 across every top-byte window, then BF2 — same coverage
+        // as the native engine, common remotes first. Early-exit on the first hit or cancel.
+        for (bf1 in booleanArrayOf(true, false)) {
+            for (tb in topByteOrder) {
+                val start = tb shl 24
+                val end = start + 0x01000000 // wraps to 0 for tb=0xFF; scanRange's c!=end stops there
+                val found = AtomicBoolean(false)
+                val out = AtomicReference<IntArray?>(null)
+                val step = 0x01000000 / threads
+                val workers = ArrayList<Thread>(threads)
+                for (ti in 0 until threads) {
+                    val s = start + ti * step
+                    val e = if (ti == threads - 1) end else start + (ti + 1) * step
+                    workers += Thread { scanRange(w0, w1, s, e, bf1, found, cancel, tested, out) }
+                }
+                workers.forEach { it.start() }
+                workers.forEach { it.join() }
+                out.get()?.let {
+                    progressor?.interrupt()
+                    return Result(true, it[0], it[1], it[2], if (bf1) 1 else 2)
+                }
+                if (cancel.get()) { progressor?.interrupt(); return Result(false, 0, 0, 0) }
             }
-            workers.forEach { it.start() }
-            workers.forEach { it.join() }
-            val hit = out.get()
-            if (hit != null) {
-                progressor?.interrupt()
-                return Result(true, hit[0], hit[1], hit[2], if (bf1) 1 else 2)
-            }
-            if (cancel.get()) break
         }
         progressor?.interrupt()
         return Result(false, 0, 0, 0)
