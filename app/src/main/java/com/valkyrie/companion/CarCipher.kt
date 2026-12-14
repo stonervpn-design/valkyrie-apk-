@@ -1,0 +1,48 @@
+package com.valkyrie.companion
+
+/**
+ * JNI bridge to the native automotive/access cipher engines (DST40, and — as they land — AUT64,
+ * iCLASS legacy, DST80, Jaguar/JLR AES). Each is a faithful C port of the user's proven
+ * keeloq-crack/onyx reference, host-KAT'd against published vectors before shipping. Loaded from
+ * libvalkyriesolver (same .so as NativeSolver). Call the brute searches off the main thread.
+ */
+object CarCipher {
+    @Volatile private var loaded = false
+    val available: Boolean
+        get() {
+            if (!loaded) { try { System.loadLibrary("valkyriesolver"); loaded = true } catch (_: Throwable) {} }
+            return loaded
+        }
+
+    // ---- DST40 (TI, 40-bit; first-gen immobilisers / Speedpass) ----
+
+    /** 24-bit DST40 signature for a 40-bit challenge under a 40-bit key. */
+    external fun dst40Sign(challenge: Long, key: Long): Long
+
+    /**
+     * Brute-force a 40-bit DST40 key from challenge/response pair(s) over [keyStart, keyStart+keyCount).
+     * Supply a second pair (has2=true) to pin the key uniquely — one 24-bit response leaves ~2^16
+     * candidates. Returns the key, or -1 if none in range matches. Honestly: the full 2^40 space is an
+     * overnight-scale run on a phone even across all cores; shard with keyStart/keyCount, or narrow it
+     * with a known factory/region key range. Poll [carScanned] for progress; [carCancel] to abort.
+     */
+    external fun dst40Crack(
+        chal: Long, resp: Int, chal2: Long, resp2: Int, has2: Boolean,
+        keyStart: Long, keyCount: Long, threads: Int,
+    ): Long
+
+    // ---- AUT64 (64-bit Feistel immobiliser; VAG/Mazda) ----
+
+    /** AUT64-encrypt an 8-byte block under a 16-byte packed key. Null if the key isn't a valid
+     *  permutation. The cipher is a direct vendoring of the user's proven C aut64 (Garcia USENIX'16). */
+    external fun aut64Encrypt(packedKey: ByteArray, block: ByteArray): ByteArray?
+
+    /** AUT64-decrypt an 8-byte block under a 16-byte packed key. Inverse of [aut64Encrypt]. */
+    external fun aut64Decrypt(packedKey: ByteArray, block: ByteArray): ByteArray?
+
+    /** Keys tried so far by the running brute (progress). */
+    external fun carScanned(): Long
+
+    /** Ask the running brute to stop. */
+    external fun carCancel()
+}

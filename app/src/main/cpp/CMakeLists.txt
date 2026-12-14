@@ -3,7 +3,8 @@ project(valkyriesolver C CXX)
 
 # Fiat/Hitag2: dictionary (fiat_dict) + real hitag2hell bitslice (h2bitslice) full search (fiat_full).
 # The old fiat_recover.c guess-and-determine search was buggy and is no longer built.
-set(VALK_SRCS native_solver.c fiat_dict.c fiat_full.c h2bitslice.c hitag2_seed.c psa_seed.c wpa_pbkdf2.c)
+set(VALK_SRCS native_solver.c fiat_dict.c fiat_full.c h2bitslice.c hitag2_seed.c psa_seed.c wpa_pbkdf2.c
+    car_jni.c dst40.c aut64.c)
 # ARMv8 hardware-SHA1 WPA path: only on arm64, compiled with the +crypto arch feature. Installed at
 # runtime only after HWCAP_SHA1 + a self-test (see wpa_sha1_armv8.c); scalar fallback everywhere else.
 if(ANDROID_ABI STREQUAL "arm64-v8a")
