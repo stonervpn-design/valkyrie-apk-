@@ -109,6 +109,7 @@ data class Tool(val id: String, val name: String, val desc: String, val icon: Im
 internal val tools = listOf(
     Tool("keeloq", "KeeLoq Crack", "204-key store", Icons.Outlined.Lock),
     Tool("hitag2", "Hitag2 Recover", "SAT offload", Icons.Outlined.Key),
+    Tool("cipherlab", "Car Cipher Lab", "DST40/80 · AUT64 · iClass · JLR", Icons.Outlined.Lock),
     Tool("renault", "Renault Seed", "seed → clone", Icons.Outlined.Bolt),
     Tool("siggen", "Signal Gen", "replay / TX", Icons.Outlined.GraphicEq),
     Tool("freq", "Freq Analyzer", "sweep 300–928M", Icons.Outlined.Radar),
@@ -215,7 +216,7 @@ data class ToolGroup(val name: String, val ids: List<String>)
 private val toolById = tools.associateBy { it.id }
 
 internal val groups = listOf(
-    ToolGroup("Sub-GHz · Crack", listOf("keeloq", "hitag2", "renault", "psa")),
+    ToolGroup("Sub-GHz · Crack", listOf("keeloq", "hitag2", "renault", "psa", "cipherlab")),
     ToolGroup("Car & Fobs", listOf("carclone", "pandora", "siggen", "freq")),
     ToolGroup("Wi-Fi · Attack", listOf("marauder", "glitch", "valkyriewps", "blespam", "portal")),
     ToolGroup("Wi-Fi · WPS & WPA", listOf("pixiewps", "wpsbrute", "wificrack", "handmgr", "wardrive")),
@@ -263,6 +264,9 @@ fun ToolsScreen(fle: FlipperBle, openTarget: String?, onOpenTarget: (String) -> 
     }
     if (openTarget == "keeloq") {
         KeeLoqCrackScreen(onClose); return
+    }
+    if (openTarget == "cipherlab") {
+        CipherLabScreen(onClose); return
     }
     if (openTarget == "siggen") {
         SignalGenScreen(onClose); return
