@@ -38,7 +38,9 @@ import com.valkyrie.companion.ui.Valkyrie
 import com.valkyrie.companion.ui.ValkyrieCard
 import com.valkyrie.companion.ui.ValkyrieMono
 import com.valkyrie.companion.ui.Pill
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * NetHunter · Kali console. A thin REPL over [NetHunter.nh] (chroot) / [NetHunter.su] (userland).
@@ -56,7 +58,9 @@ fun NhConsoleScreen(onClose: () -> Unit) {
     // Root status — probed off the main thread (su exec blocks), re-checked on Grant.
     var rootMsg by remember { mutableStateOf("checking root…") }
     var granting by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { NetHunter.requestRoot(); rootMsg = NetHunter.describe() }
+    // Report status only (no forced prompt) — describe() probes root once, cached after. The Grant
+    // button is the one thing that re-prompts, so opening the console never nags for superuser.
+    LaunchedEffect(Unit) { rootMsg = withContext(Dispatchers.IO) { NetHunter.describe() } }
     fun grant() {
         if (granting) return
         granting = true; rootMsg = "requesting superuser — approve the prompt…"

@@ -74,14 +74,15 @@ object NetHunter {
     private val NH_CANDIDATES = listOf("/system/bin/nh", "/system/xbin/nh", "/data/local/nhsystem/nh")
 
     /**
-     * True if `su` grants root. Caches ONLY a positive result — a denial is never cached, so if the
-     * user grants root later (e.g. flips the Magisk policy) a subsequent check picks it up without
-     * needing the app process restarted.
+     * True if `su` grants root. Caches the result (positive OR negative) so passive callers never
+     * re-trigger the superuser prompt on every status check — a once-denied app would otherwise get
+     * prompt-spammed into a hard Magisk DENY. Use [requestRoot] (the Grant button) to force a fresh
+     * check after the user changes the policy; that is the only thing that re-prompts.
      */
     fun hasRoot(): Boolean {
-        if (rootCache == true) return true
+        rootCache?.let { return it }
         val r = runCatching { rawSu("id -u").out.trim().endsWith("0") }.getOrDefault(false)
-        if (r) rootCache = true
+        rootCache = r
         return r
     }
 
@@ -118,8 +119,12 @@ object NetHunter {
     fun suBinaryPresent(): Boolean =
         SU_CANDIDATES.any { it.startsWith("/") && runCatching { File(it).exists() }.getOrDefault(false) }
 
-    /** Menu-visibility gate: show the NetHunter group if root is usable now, or an su binary exists to grant. */
-    fun rootable(): Boolean = available || suBinaryPresent()
+    /**
+     * Menu-visibility gate: show the NetHunter group if an su binary exists on disk (checked first —
+     * no exec, no prompt) or root is already usable. Disk-first so merely opening the tool menu never
+     * triggers a superuser prompt; the prompt happens only on real root use or the Grant button.
+     */
+    fun rootable(): Boolean = suBinaryPresent() || available
 
     /** Human one-liner for the status card. */
     fun describe(): String = when {
@@ -140,13 +145,25 @@ object NetHunter {
         hasRoot().also { if (it) chrootPath() }   // warm the chroot probe too, now that su works
     }
 
-    /** The resolved su binary (found across [SU_CANDIDATES]); falls back to bare "su" if none probed root. */
+    /**
+     * The resolved su binary (first across [SU_CANDIDATES] that responds). Probed with `su -V`, which
+     * every su manager answers WITHOUT a grant prompt — so resolution is silent and only the actual
+     * root call ([hasRoot]) ever fires the superuser dialog, exactly once. Falls back to bare "su".
+     */
     private fun resolveSu(): String {
         suPathCache?.let { return it }
-        val found = pickSuBinary(SU_CANDIDATES) { suExec(it, "id -u").out.trim().endsWith("0") }
+        val found = pickSuBinary(SU_CANDIDATES) { suResponds(it) }
         if (found != null) suPathCache = found
         return found ?: "su"
     }
+
+    /** True if `suBin -V` runs and prints a version — identifies a present su binary with no prompt. */
+    private fun suResponds(suBin: String): Boolean = runCatching {
+        val p = ProcessBuilder(suBin, "-V").redirectErrorStream(true).start()
+        val out = BufferedReader(InputStreamReader(p.inputStream)).use { it.readText() }.trim()
+        val code = p.waitFor()
+        code == 0 && out.isNotEmpty()
+    }.getOrDefault(false)
 
     // ---- execution ----
 
