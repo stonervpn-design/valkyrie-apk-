@@ -51,7 +51,7 @@ object EmvCore {
     )
 
     // --- BER-TLV helpers ---
-    private fun findTag(b: ByteArray, len: Int, want: Int): ByteArray? {
+    internal fun findTag(b: ByteArray, len: Int, want: Int): ByteArray? {
         var p = 0
         while (p < len) {
             val b0 = i(b, p); if (b0 == 0x00 || b0 == 0xFF) { p++; continue }
@@ -67,7 +67,7 @@ object EmvCore {
         return null
     }
 
-    private fun walk(b: ByteArray, len: Int, out: EmvCard, depth: Int, g: Scratch) {
+    internal fun walk(b: ByteArray, len: Int, out: EmvCard, depth: Int, g: Scratch) {
         if (depth > 8) return
         var p = 0
         while (p < len) {
@@ -85,7 +85,7 @@ object EmvCore {
         }
     }
 
-    private class Scratch { var pdol = ByteArray(0); var afl = ByteArray(0); var logSfi = 0; var logRecs = 0 }
+    internal class Scratch { var pdol = ByteArray(0); var afl = ByteArray(0); var logSfi = 0; var logRecs = 0 }
 
     private fun storeTag(tag: Int, v: ByteArray, l: Int, o: EmvCard, g: Scratch) {
         when (tag) {
@@ -121,7 +121,7 @@ object EmvCore {
         }
     }
 
-    private fun decodeTrack2(v: ByteArray, l: Int, o: EmvCard) {
+    internal fun decodeTrack2(v: ByteArray, l: Int, o: EmvCard) {
         val nib = IntArray(40); var nn = 0
         var idx = 0
         while (idx < l && nn < 40) { nib[nn++] = i(v, idx) shr 4; if (nn < 40) nib[nn++] = i(v, idx) and 0x0F; idx++ }
@@ -147,7 +147,7 @@ object EmvCore {
         return out.toByteArray()
     }
 
-    private fun formatPan(o: EmvCard) {
+    internal fun formatPan(o: EmvCard) {
         val sb = StringBuilder(); var digits = 0
         for (k in 0 until o.panLen) for (half in 0 until 2) {
             val nib = if (half == 1) (i(o.pan, k) and 0x0F) else (i(o.pan, k) shr 4)
