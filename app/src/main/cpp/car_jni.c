@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "dst40.h"
+#include "dst80.h"
 #include "aut64.h"
 
 static volatile int   g_car_cancel = 0;
@@ -26,6 +27,14 @@ Java_com_valkyrie_companion_CarCipher_dst40Crack(JNIEnv* env, jobject thiz,
     return (jlong)dst40_crack((uint64_t)chal, (uint32_t)resp, (uint64_t)chal2, (uint32_t)resp2,
                               has2 ? 1 : 0, (uint64_t)keyStart, (uint64_t)keyCount, threads,
                               &g_car_cancel, &g_car_scanned);
+}
+
+// ---- DST80 (TI 80-bit; Toyota/Lexus etc.) — response generator ----
+JNIEXPORT jlong JNICALL
+Java_com_valkyrie_companion_CarCipher_dst80Response(JNIEnv* env, jobject thiz,
+    jlong keyl, jlong keyr, jlong challenge) {
+    (void)env; (void)thiz;
+    return (jlong)dst80_response((uint64_t)keyl, (uint64_t)keyr, (uint64_t)challenge);
 }
 
 // ---- AUT64 (64-bit Feistel immobiliser; VAG/Mazda) ----

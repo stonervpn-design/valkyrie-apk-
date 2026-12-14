@@ -31,6 +31,12 @@ object CarCipher {
         keyStart: Long, keyCount: Long, threads: Int,
     ): Long
 
+    // ---- DST80 (TI 80-bit; Toyota/Lexus etc.) ----
+
+    /** 24-bit DST80 response from the two 40-bit key halves and a 40-bit challenge. Response
+     *  generator only (emulation/verification) — the 2^80 key space has no tractable brute. */
+    external fun dst80Response(keyl: Long, keyr: Long, challenge: Long): Long
+
     // ---- AUT64 (64-bit Feistel immobiliser; VAG/Mazda) ----
 
     /** AUT64-encrypt an 8-byte block under a 16-byte packed key. Null if the key isn't a valid
