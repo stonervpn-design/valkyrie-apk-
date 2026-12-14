@@ -64,6 +64,39 @@ object RecoveredKeyStore {
         )
     }
 
+    // ---- firmware SD dictionary export (/ext/subghz/assets/hitag2_keys.txt) ----
+    // The on-device dict line is "UID KEY EPOCH SEED" (upper hex, "-" for absent), parsed by
+    // lib/subghz/protocols/hitag2_key_db.c. Only absolute 48-bit keys fill KEY; clone secrets don't.
+    const val FIRMWARE_DICT_PATH = "/ext/subghz/assets/hitag2_keys.txt"
+
+    private fun firmwareLine(r: Record): String =
+        "%08X %s %d -".format(
+            r.uid and 0xFFFFFFFFL, r.key.joinToString("") { "%02X".format(it) }, r.epoch and 0x3FFFF)
+
+    /** Emit a fresh firmware dict (header + one line per absolute key). */
+    fun exportFirmwareDict(records: List<Record>): String = mergeFirmwareDict("", records)
+
+    /**
+     * Merge the phone's absolute keys into an existing firmware dict, mirroring the firmware's
+     * per-UID upsert: lines for other UIDs are preserved, the phone's key wins for its own UID.
+     * Device comments are dropped (the dict is auto-managed); a single header is regenerated.
+     */
+    fun mergeFirmwareDict(existing: String, records: List<Record>): String {
+        val phone = records.filter { it.absolute && it.key.size == 6 }
+            .associateBy { it.uid and 0xFFFFFFFFL }   // last wins; store is already deduped by uid
+        val sb = StringBuilder("# Valkyrie Hitag2 key dictionary (auto-managed; phone + device merged)\n")
+        for (raw in existing.lineSequence()) {
+            val line = raw.trim()
+            if (line.isEmpty() || line.startsWith("#")) continue
+            val tok = line.split(Regex("\\s+")).firstOrNull() ?: continue
+            val uid = runCatching { tok.toLong(16) }.getOrNull() ?: continue
+            if ((uid and 0xFFFFFFFFL) in phone) continue   // phone's version replaces it
+            sb.append(line).append('\n')
+        }
+        for (r in phone.values) sb.append(firmwareLine(r)).append('\n')
+        return sb.toString()
+    }
+
     /** Insert [r], replacing any existing record for the same uid (newest wins — never appends a dupe). */
     fun upsert(existing: List<Record>, r: Record): List<Record> =
         existing.filterNot { (it.uid and 0xFFFFFFFFL) == (r.uid and 0xFFFFFFFFL) } + r
