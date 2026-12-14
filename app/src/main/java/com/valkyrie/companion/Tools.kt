@@ -655,6 +655,8 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
     var syncStatus by remember { mutableStateOf<String?>(null) }
     var syncing by remember { mutableStateOf(false) }
     var exportStatus by remember { mutableStateOf<String?>(null) }
+    var crackingAll by remember { mutableStateOf(false) }
+    var crackAllStatus by remember { mutableStateOf<String?>(null) }
     // Bumped on delete to re-read the saved-keys list from disk.
     var savedRefresh by remember { mutableStateOf(0) }
     val groups = loaded?.groupBy { it.uid } ?: emptyMap()
@@ -710,6 +712,25 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
                     if (g.size == 1) chosenUid = g.keys.first() // one fob → select it
                 }
             }
+        }
+    }
+    // Crack EVERY fob in the loaded captures and store each key for instant recovery.
+    fun crackAllFobs() {
+        val frames = loaded
+        if (frames.isNullOrEmpty()) { crackAllStatus = "Load captures first."; return }
+        if (crackingAll || CrackState.running) return
+        crackingAll = true
+        crackAllStatus = "Cracking all fobs…"
+        val cores = Runtime.getRuntime().availableProcessors()
+        scope.launch {
+            val res = FiatBatchCrack.crackAll(
+                ctx, frames, cores,
+                cancel = { false },
+                onFob = { i, total, u, st -> crackAllStatus = "[%d/%d] 0x%08X: %s".format(i, total, u and 0xFFFFFFFFL, st) },
+            )
+            crackingAll = false
+            savedRefresh++
+            crackAllStatus = "✓ Recovered ${res.recovered}/${res.total} fob(s) — stored for instant recovery."
         }
     }
     // Push the phone's recovered keys into the Flipper's on-SD Hitag2 dictionary. Read-merge-write
@@ -796,6 +817,23 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
                 fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.sp)
         }
         loadStatus?.let {
+            Text(it, color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 11.sp, lineHeight = 15.sp)
+        }
+        // Crack every loaded fob at once and store each recovered key (instant recovery thereafter).
+        val canCrackAll = (loaded?.isNotEmpty() == true) && !crackingAll && !CrackState.running
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .border(1.dp, if (canCrackAll) Valkyrie.amber else Valkyrie.line2, RoundedCornerShape(14.dp))
+                .clickable(enabled = canCrackAll) { crackAllFobs() }.padding(vertical = 13.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (crackingAll) "CRACKING ALL FOBS…" else "CRACK ALL FOBS → STORE",
+                color = if (canCrackAll) Valkyrie.amber else Valkyrie.muted,
+                fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.sp,
+            )
+        }
+        crackAllStatus?.let {
             Text(it, color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 11.sp, lineHeight = 15.sp)
         }
         // Push phone-recovered keys back to the Flipper's on-SD dictionary (merges, never clobbers).

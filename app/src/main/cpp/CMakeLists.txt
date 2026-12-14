@@ -16,7 +16,8 @@ add_library(chamcrypto SHARED
     cham/signal/crapto1/crypto1.c
     cham/signal/crapto1/bucketsort.c)
 target_include_directories(chamcrypto PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/cham)
-target_compile_options(chamcrypto PRIVATE -O2 -fno-strict-aliasing)
+# -O3 to match valkyriesolver: the nested/darkside candidate sweeps are the hot path.
+target_compile_options(chamcrypto PRIVATE -O3 -fno-strict-aliasing)
 set_target_properties(chamcrypto PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 
 # Pandora keyfob emulator (D-605 + MAX): forge command frames + decode captures on-device
