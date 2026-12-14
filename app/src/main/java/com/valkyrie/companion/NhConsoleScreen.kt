@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,15 @@ fun NhConsoleScreen(onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     val log = remember { mutableStateListOf<Pair<String, Boolean>>() }  // text, isCommand
     val scroll = rememberScrollState()
+    // Root status — probed off the main thread (su exec blocks), re-checked on Grant.
+    var rootMsg by remember { mutableStateOf("checking root…") }
+    var granting by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { NetHunter.requestRoot(); rootMsg = NetHunter.describe() }
+    fun grant() {
+        if (granting) return
+        granting = true; rootMsg = "requesting superuser — approve the prompt…"
+        scope.launch { NetHunter.requestRoot(); rootMsg = NetHunter.describe(); granting = false }
+    }
 
     fun run(c: String) {
         val t = c.trim()
@@ -86,6 +96,19 @@ fun NhConsoleScreen(onClose: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CtxChip("kali (chroot)", inChroot) { inChroot = true }
             CtxChip("root (android)", !inChroot) { inChroot = false }
+        }
+
+        // superuser grant — forces the su prompt + re-probes across su locations on rooted ROMs.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                Modifier.clip(RoundedCornerShape(8.dp)).background(Valkyrie.surface2)
+                    .border(1.dp, Valkyrie.amber, RoundedCornerShape(8.dp))
+                    .clickable(enabled = !granting) { grant() }.padding(vertical = 8.dp, horizontal = 12.dp),
+            ) {
+                Text(if (granting) "GRANTING…" else "GRANT SUPERUSER", color = Valkyrie.amber,
+                    fontFamily = ValkyrieMono, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            }
+            Text(rootMsg, color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 10.sp, lineHeight = 13.sp)
         }
 
         // output

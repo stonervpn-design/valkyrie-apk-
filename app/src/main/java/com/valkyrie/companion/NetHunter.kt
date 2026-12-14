@@ -32,6 +32,36 @@ object NetHunter {
     @Volatile private var rootCache: Boolean? = null
     @Volatile private var chrootCache: String? = null       // path to the kali rootfs, or "" if none
     @Volatile private var nhWrapperCache: String? = null    // path to the `nh`/chroot launcher, or ""
+    @Volatile private var suPathCache: String? = null       // resolved su binary (null until probed)
+
+    /**
+     * Candidate `su` binaries, in priority order. `ProcessBuilder("su")` only works when `su` is on
+     * the app process PATH — true on most Magisk installs, but NOT on every ROM/KernelSU setup, where
+     * root exists yet the bare exec fails. We try PATH first, then the absolute locations a superuser
+     * manager may drop su, so a rooted phone is actually usable instead of reporting "su denied".
+     */
+    val SU_CANDIDATES = listOf(
+        "su",
+        "/system/bin/su",
+        "/system/xbin/su",
+        "/sbin/su",
+        "/sbin/bin/su",
+        "/su/bin/su",
+        "/magisk/.core/bin/su",
+        "/debug_ramdisk/su",
+        "/data/adb/magisk/su",
+        "/data/local/xbin/su",
+        "/data/local/bin/su",
+        "/system/bin/failsafe/su",
+    )
+
+    /**
+     * First candidate for which [probe] confirms root (uid 0), or null if none grant it. Pure so it
+     * is unit-tested; the live probe actually execs each candidate (a non-existent path throws and is
+     * skipped without a prompt; the first real su triggers the superuser grant dialog exactly once).
+     */
+    fun pickSuBinary(candidates: List<String>, probe: (String) -> Boolean): String? =
+        candidates.firstOrNull { runCatching { probe(it) }.getOrDefault(false) }
 
     /** Known locations NetHunter drops the Kali arm64 rootfs. */
     private val ROOTFS_CANDIDATES = listOf(
@@ -79,14 +109,44 @@ object NetHunter {
     val available: Boolean
         get() = hasRoot() && chrootPath().isNotEmpty()
 
+    /**
+     * True if an su binary is physically present on disk (no exec, no prompt). Used to REVEAL the
+     * NetHunter group — and its Grant Superuser button — on a rooted phone even before root has been
+     * granted (or after a denied prompt), so the grant path is never hidden behind a gate that itself
+     * needs root. Only checks the absolute candidates; the bare "su" PATH entry can't be stat'd here.
+     */
+    fun suBinaryPresent(): Boolean =
+        SU_CANDIDATES.any { it.startsWith("/") && runCatching { File(it).exists() }.getOrDefault(false) }
+
+    /** Menu-visibility gate: show the NetHunter group if root is usable now, or an su binary exists to grant. */
+    fun rootable(): Boolean = available || suBinaryPresent()
+
     /** Human one-liner for the status card. */
     fun describe(): String = when {
-        !hasRoot() -> "no root — `su` denied"
-        chrootPath().isEmpty() -> "root OK, but no Kali chroot found"
+        !hasRoot() -> "no root — tap Grant Superuser (or approve the su prompt)"
+        chrootPath().isEmpty() -> "root OK (su ${suPathCache ?: "su"}), but no Kali chroot found"
         else -> "root + Kali chroot @ ${chrootPath()}"
     }
 
-    fun resetCache() { rootCache = null; chrootCache = null; nhWrapperCache = null }
+    fun resetCache() { rootCache = null; chrootCache = null; nhWrapperCache = null; suPathCache = null }
+
+    /**
+     * Proactively acquire superuser: drop the cached state and re-probe, which fires the superuser
+     * manager's grant dialog (if it hasn't registered this app yet) and re-detects the chroot once
+     * granted. Returns true if root is now held. Call from a "grant" button on a rooted phone.
+     */
+    suspend fun requestRoot(): Boolean = withContext(Dispatchers.IO) {
+        resetCache()
+        hasRoot().also { if (it) chrootPath() }   // warm the chroot probe too, now that su works
+    }
+
+    /** The resolved su binary (found across [SU_CANDIDATES]); falls back to bare "su" if none probed root. */
+    private fun resolveSu(): String {
+        suPathCache?.let { return it }
+        val found = pickSuBinary(SU_CANDIDATES) { suExec(it, "id -u").out.trim().endsWith("0") }
+        if (found != null) suPathCache = found
+        return found ?: "su"
+    }
 
     // ---- execution ----
 
@@ -123,9 +183,12 @@ object NetHunter {
 
     // ---- low-level su exec (combined stdout+stderr) ----
 
-    private fun rawSu(cmd: String): Sh {
+    private fun rawSu(cmd: String): Sh = suExec(resolveSu(), cmd)
+
+    /** Run `cmd` through a specific su binary (combined stdout+stderr). A missing binary throws → 127. */
+    private fun suExec(suBin: String, cmd: String): Sh {
         return runCatching {
-            val p = ProcessBuilder("su")
+            val p = ProcessBuilder(suBin)
                 .redirectErrorStream(true)
                 .start()
             DataOutputStream(p.outputStream).use { os ->

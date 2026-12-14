@@ -504,7 +504,7 @@ fun ToolsScreen(fle: FlipperBle, openTarget: String?, onOpenTarget: (String) -> 
     // once and gate the group on the result (plus PRIVATE_BUILD — never in a release APK).
     var nhOk by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (BuildConfig.PRIVATE_BUILD) nhOk = withContext(Dispatchers.IO) { NetHunter.available }
+        if (BuildConfig.PRIVATE_BUILD) nhOk = withContext(Dispatchers.IO) { NetHunter.rootable() }
     }
     var query by remember { mutableStateOf("") }
     val q = query.trim().lowercase()
