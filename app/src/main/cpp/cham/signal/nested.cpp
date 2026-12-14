@@ -115,4 +115,44 @@ int nested_recover(uint32_t uid, uint32_t dist, const ChNestedSet* sets, int nse
   return n;
 }
 
+int static_nested_recover(uint32_t uid, uint8_t keyType, const ChStaticNestedSet* sets,
+                          int nsets, uint64_t* keys_out, int max_keys) {
+  if (!sets || nsets < 1 || !keys_out || max_keys < 1) return 0;
+
+  // Base PRNG distance from the known static nonce (ChameleonUltra staticnested.c).
+  uint32_t dist;
+  if (sets[0].nt1 == 0x01200145u) {
+    dist = 160;                              // gen1: no loophole, fixed 160
+  } else if (sets[0].nt1 == 0x009080A2u) {
+    if (keyType == 0x61) dist = 161;         // gen2: KEY_B
+    else if (keyType == 0x60) dist = 160;    // gen2: KEY_A
+    else return 0;
+  } else {
+    return 0;                                // unrecognised static nonce
+  }
+
+  std::vector<uint64_t> cand;
+  for (int i = 0; i < nsets; ++i) {
+    uint32_t ntp = prng_successor(sets[i].nt1, dist);
+    std::vector<uint64_t> other;
+    collect_keys_for_ntp(uid, ntp, sets[i].nt2, other);
+    std::sort(other.begin(), other.end());
+    other.erase(std::unique(other.begin(), other.end()), other.end());
+    dist += 160;                             // next successive nested auth
+
+    if (i == 0) { cand.swap(other); continue; }
+    std::vector<uint64_t> inter;
+    inter.reserve(cand.size() < other.size() ? cand.size() : other.size());
+    std::set_intersection(cand.begin(), cand.end(), other.begin(), other.end(),
+                          std::back_inserter(inter));
+    cand.swap(inter);
+    if (cand.empty()) break;
+  }
+
+  int n = 0;
+  for (size_t i = 0; i < cand.size() && n < max_keys; ++i)
+    keys_out[n++] = cand[i];
+  return n;
+}
+
 } // namespace onyx

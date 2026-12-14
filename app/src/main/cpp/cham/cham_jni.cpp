@@ -94,4 +94,32 @@ Java_com_valkyrie_companion_ChamCrypto_nested(JNIEnv* env, jobject,
     return out;
 }
 
+// staticNested: static-PRNG recovery from acquire samples -> candidate 48-bit keys.
+// nt1/nt2 are nsets ints each; keyType is 0x60 (KEY_A) or 0x61 (KEY_B). Validate each key.
+JNIEXPORT jlongArray JNICALL
+Java_com_valkyrie_companion_ChamCrypto_staticNested(JNIEnv* env, jobject,
+        jint uid, jint keyType, jintArray jnt1, jintArray jnt2, jint nsets) {
+    if (nsets <= 0 || nsets > 32) return env->NewLongArray(0);
+    jint *nt1 = env->GetIntArrayElements(jnt1, nullptr);
+    jint *nt2 = env->GetIntArrayElements(jnt2, nullptr);
+
+    onyx::ChStaticNestedSet sets[32];
+    for (int i = 0; i < nsets; ++i) {
+        sets[i].nt1 = (uint32_t)nt1[i];
+        sets[i].nt2 = (uint32_t)nt2[i];
+    }
+    uint64_t keys[32];
+    int n = onyx::static_nested_recover((uint32_t)uid, (uint8_t)keyType, sets, nsets, keys, 32);
+
+    env->ReleaseIntArrayElements(jnt1, nt1, JNI_ABORT);
+    env->ReleaseIntArrayElements(jnt2, nt2, JNI_ABORT);
+
+    if (n <= 0) return env->NewLongArray(0);
+    jlongArray out = env->NewLongArray(n);
+    jlong tmp[32];
+    for (int i = 0; i < n && i < 32; ++i) tmp[i] = (jlong)keys[i];
+    env->SetLongArrayRegion(out, 0, n, tmp);
+    return out;
+}
+
 } // extern "C"

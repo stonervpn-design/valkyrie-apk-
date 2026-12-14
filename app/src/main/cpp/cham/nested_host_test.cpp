@@ -86,6 +86,36 @@ static void run(const char* label, uint64_t K, uint32_t uid, uint32_t dist,
   else               CHECK(n <= 16);   // weak default key: a small alias set
 }
 
+// Forward-synthesize one static-nested sample: clear target nonce = prng_successor(nt1, dist)
+// for the fixed static nonce nt1, encrypted under known key K.
+static ChStaticNestedSet make_static_set(uint64_t K, uint32_t uid, uint32_t nt1, int dist) {
+  uint32_t ntp = prng_successor(nt1, (uint32_t)dist);
+  struct Crypto1State* s = crypto1_create(K);
+  uint32_t ks1 = crypto1_word(s, uid ^ ntp, 0);
+  crypto1_destroy(s);
+  ChStaticNestedSet set; set.nt1 = nt1; set.nt2 = ntp ^ ks1; return set;
+}
+
+// Static-nested recovery case. Samples sit at the fixed static distances (160, 320, ...);
+// the solver derives them from the static nonce, so there is no jitter/parity to sweep.
+static void run_static(const char* label, uint64_t K, uint32_t uid, uint32_t nt1,
+                       uint8_t keyType, int nsets, bool expect_unique) {
+  ChStaticNestedSet sets[4];
+  // gen2 (0x009080A2) KEY_B starts at 161; everything else at 160. Then +160 per sample.
+  int dist = (nt1 == 0x009080A2u && keyType == 0x61) ? 161 : 160;
+  for (int i = 0; i < nsets; ++i) { sets[i] = make_static_set(K, uid, nt1, dist); dist += 160; }
+
+  uint64_t keys[32] = {0};
+  int n = static_nested_recover(uid, keyType, sets, nsets, keys, 32);
+  bool found = false;
+  for (int i = 0; i < n; ++i) if (keys[i] == K) found = true;
+  printf("  %-26s K=%012llX  %d set(s) -> %2d candidate(s)  %s\n",
+         label, (unsigned long long)K, nsets, n, found ? "[K RECOVERED]" : "[MISS]");
+  CHECK(n >= 1);
+  CHECK(found);
+  if (expect_unique) CHECK(n == 1); else CHECK(n <= 16);
+}
+
 int main(void) {
   printf("nested solver KAT (plain nested, PRNG_WEAK)\n");
 
@@ -108,8 +138,14 @@ int main(void) {
   // ... a third sample collapses it to the unique key.
   run("default key (3 samples)",  0xFFFFFFFFFFFFULL, 0xCAFEBABE, 160, nA, jA, 3, true);
 
-  int checks = 5 * 3;
-  if (!fails) printf("ALL PASS  (5 cases, %d checks)\n", checks);
+  printf("static-nested KAT (PRNG_STATIC)\n");
+  run_static("st gen1 ordinary",   0xA0B1C2D3E4F5ULL, 0x11223344, 0x01200145, 0x60, 2, true);
+  run_static("st gen2 KEY_A",      0x123456789ABCULL, 0xDEADBEEF, 0x009080A2, 0x60, 2, true);
+  run_static("st gen2 KEY_B",      0x0102030405FFULL, 0xCAFED00D, 0x009080A2, 0x61, 2, true);
+  run_static("st gen1 all-zero",   0x000000000000ULL, 0x9C599B32, 0x01200145, 0x60, 2, true);
+
+  int checks = 5 * 3 + 4 * 3;
+  if (!fails) printf("ALL PASS  (9 cases, %d checks)\n", checks);
   else        printf("nested KAT FAILED  (%d of %d checks failed)\n", fails, checks);
   return fails ? 1 : 0;
 }

@@ -28,6 +28,20 @@ struct ChNestedSet { uint32_t nt1, nt2; uint8_t par; };
 int nested_recover(uint32_t uid, uint32_t dist, const ChNestedSet* sets, int nsets,
                    uint64_t* keys_out, int max_keys);
 
+// One static-nested sample (CH_MF1_STATIC_NESTED_ACQUIRE / PRNG_STATIC tags):
+//   nt1 : the tag's fixed static nonce (0x01200145 gen1, or 0x009080A2 gen2).
+//   nt2 : target-sector tag nonce received encrypted (nt_enc).
+struct ChStaticNestedSet { uint32_t nt1, nt2; };
+
+// Recover candidate target-sector keys from static-PRNG nested samples. Ports the
+// ChameleonUltra staticnested.c: the clear target nonce is a known PRNG distance from
+// the fixed static nonce (160 for gen1; 160/161 by key type for gen2), incremented by
+// 160 per successive sample, so no parity sweep is needed. keyType is the MIFARE auth
+// byte of the TARGET key (0x60 = KEY_A, 0x61 = KEY_B). Returns candidates written; the
+// caller validates each by auth. Returns 0 on an unrecognised static nonce.
+int static_nested_recover(uint32_t uid, uint8_t keyType, const ChStaticNestedSet* sets,
+                          int nsets, uint64_t* keys_out, int max_keys);
+
 } // namespace onyx
 
 #endif // ONYX_NESTED_H

@@ -26,4 +26,11 @@ object ChamCrypto {
      * Fast (ms-seconds); still run off the main thread.
      */
     external fun nested(uid: Int, dist: Int, nt1: IntArray, nt2: IntArray, par: ByteArray, nsets: Int): LongArray?
+
+    /**
+     * static-nested (PRNG_STATIC): recover candidate 48-bit target keys from acquire samples.
+     * nt1 = the card's fixed static nonce, nt2 = encrypted target nonce. keyType is the target
+     * key's MIFARE auth byte (0x60 = KEY_A, 0x61 = KEY_B). Validate each key by auth. Fast.
+     */
+    external fun staticNested(uid: Int, keyType: Int, nt1: IntArray, nt2: IntArray, nsets: Int): LongArray?
 }

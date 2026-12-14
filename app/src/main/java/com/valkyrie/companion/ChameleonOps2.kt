@@ -250,12 +250,38 @@ suspend fun staticNestedAcquire(c: ChameleonBle, onLine: (String) -> Unit, onSta
     val prng = if (pst == HF_OK && pd != null && pd.isNotEmpty()) pd[0].toInt() and 0xFF else 0xFF
     if (prng != P.PRNG_STATIC) { onStatus("PRNG=$prng - static-nested needs a static-PRNG card (0)."); onDone(); return }
     val key = ByteArray(6) { 0xFF.toByte() }
-    val (ast, ad) = c.cmd(P.MF1_STATIC_NESTED_ACQUIRE, P.mf1Nested(P.KEY_A, 0, key, P.KEY_A, 4), 4000)
+    val targetBlock = 4
+    val (ast, ad) = c.cmd(P.MF1_STATIC_NESTED_ACQUIRE, P.mf1Nested(P.KEY_A, 0, key, P.KEY_A, targetBlock), 4000)
     if (ast != HF_OK || ad == null || ad.size < 4) { onStatus("Acquire failed (need default key FF on sector 0)."); onDone(); return }
+    val uid = P.getU32(ad, 0).toInt()
     exportText("staticnested.txt", "# uid ${P.hex(ad.copyOf(4))}\n")
-    var off = 4; var sets = 0
-    while (off + 8 <= ad.size) { exportText("staticnested.txt", "%08X %08X\n".format(P.getU32(ad, off), P.getU32(ad, off + 4))); off += 8; sets++ }
-    onLine("UID ${P.hex(ad.copyOf(4))} - static sets: $sets (saved)")
-    onStatus(if (sets > 0) "Acquired - crack on PC (staticnested)." else "No sets captured.")
+    val nt1 = ArrayList<Int>(); val nt2 = ArrayList<Int>()
+    var off = 4
+    while (off + 8 <= ad.size) {
+        exportText("staticnested.txt", "%08X %08X\n".format(P.getU32(ad, off), P.getU32(ad, off + 4)))
+        nt1.add(P.getU32(ad, off).toInt()); nt2.add(P.getU32(ad, off + 4).toInt()); off += 8
+    }
+    onLine("UID ${P.hex(ad.copyOf(4))} - static sets: ${nt1.size}")
+    if (nt1.isEmpty()) { onStatus("No sets captured - retry on the antenna."); onDone(); return }
+    if (!ChamCrypto.available) { onStatus("Acquired - native crypto unavailable, crack staticnested.txt on PC."); onDone(); return }
+    onStatus("Cracking on-device (${nt1.size} sets)...")
+    val cands = withContext(Dispatchers.Default) {
+        ChamCrypto.staticNested(uid, P.KEY_A, nt1.toIntArray(), nt2.toIntArray(), nt1.size)
+    } ?: LongArray(0)
+    if (cands.isEmpty()) { onStatus("No candidates (unrecognised static nonce?)."); onDone(); return }
+    onLine("candidate keys: ${cands.size}")
+    var found = -1L
+    for (k in cands) {
+        val kb = ByteArray(6) { i -> ((k ushr (8 * (5 - i))) and 0xFF).toByte() }
+        val (vst, _) = c.cmd(P.MF1_AUTH_ONE_KEY_BLOCK, P.mf1Auth(P.KEY_A, targetBlock, kb), 2500)
+        if (vst == HF_OK) { found = k; break }
+    }
+    if (found >= 0) {
+        onLine("KEY A block %d: %012X [VALIDATED]".format(targetBlock, found))
+        onStatus("Static-nested recovered + validated the key on-device.")
+    } else {
+        onLine("best candidate: %012X".format(cands[0]))
+        onStatus("Recovered ${cands.size} candidate(s) but none auth'd - retry.")
+    }
     onDone()
 }
