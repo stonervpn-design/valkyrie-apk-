@@ -654,6 +654,7 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var syncStatus by remember { mutableStateOf<String?>(null) }
     var syncing by remember { mutableStateOf(false) }
+    var exportStatus by remember { mutableStateOf<String?>(null) }
     val groups = loaded?.groupBy { it.uid } ?: emptyMap()
 
     val demoTraces = remember {
@@ -734,6 +735,15 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
                 else "Push failed — is the SD writable?"
         }
     }
+    // Export the phone's recovered keys as a Proxmark3 .dic (flat key list) for `lf hitag` on a pm3.
+    fun exportProxmark() {
+        val recs = RecoveredKeyStore.load(ctx)
+        val dict = RecoveredKeyStore.exportProxmarkDict(recs)
+        val n = dict.lineSequence().count { it.isNotBlank() && !it.startsWith("#") }
+        if (n == 0) { exportStatus = "No absolute keys recovered yet — crack a fob first."; return }
+        exportBytes("valkyrie_hitag2.dic", dict.toByteArray(Charsets.US_ASCII))
+        exportStatus = "✓ Exported $n key(s) → chameleon/valkyrie_hitag2.dic (Proxmark3 lf hitag)."
+    }
     // Phase is derived from the shared CrackState, which lives in the foreground service — so the
     // crack keeps running (and this screen re-binds to it) across navigation, lock, and app switch.
     val phase = when {
@@ -797,6 +807,19 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
                 fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.sp)
         }
         syncStatus?.let {
+            Text(it, color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 11.sp, lineHeight = 15.sp)
+        }
+        // Export recovered keys as a Proxmark3 .dic for `lf hitag` on a pm3 (phone-local, no connection).
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .border(1.dp, Valkyrie.line2, RoundedCornerShape(14.dp))
+                .clickable { exportProxmark() }.padding(vertical = 13.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("EXPORT PROXMARK3 .dic", color = Valkyrie.fg,
+                fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.sp)
+        }
+        exportStatus?.let {
             Text(it, color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 11.sp, lineHeight = 15.sp)
         }
         if (groups.size > 1) {

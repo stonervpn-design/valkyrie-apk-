@@ -87,4 +87,51 @@ class RecoveredKeyExportTest {
         // the device-only key was pulled in
         assertNotNull(RecoveredKeyStore.find(merged, 0xAABBCCDD))
     }
+
+    // ---- Proxmark3 .dic export/import (one 12-hex key per line, '#' comments) ----
+    private fun hex6(b: ByteArray) = b.joinToString("") { "%02X".format(it) }
+
+    @Test fun proxmarkExportEmitsOneUppercaseKeyPerLineWithHeader() {
+        val out = RecoveredKeyStore.exportProxmarkDict(listOf(abs(0x75E1D628, "a39f2c9e05a3", 0)))
+        assertTrue("has a header comment", out.lineSequence().any { it.startsWith("#") })
+        assertEquals(listOf("A39F2C9E05A3"), dataLines(out))
+    }
+
+    @Test fun proxmarkExportExcludesCloneSecrets() {
+        val out = RecoveredKeyStore.exportProxmarkDict(listOf(clone(0x11223344), abs(0xAABBCCDD, "010203040506", 7)))
+        assertEquals(listOf("010203040506"), dataLines(out))
+    }
+
+    @Test fun proxmarkExportDedupesSharedKeyAcrossUidsAndSorts() {
+        // two UIDs, same key, plus a lower key → one deduped line each, sorted ascending
+        val out = RecoveredKeyStore.exportProxmarkDict(listOf(
+            abs(0x75E1D628, "A39F2C9E05A3", 0),
+            abs(0x11223344, "A39F2C9E05A3", 1),   // duplicate key, different UID
+            abs(0x99887766, "0011223344FF", 2),
+        ))
+        assertEquals(listOf("0011223344FF", "A39F2C9E05A3"), dataLines(out))
+    }
+
+    @Test fun proxmarkImportParsesValidKeysAndSkipsCommentsBlanksAndMalformed() {
+        val text = "# pm3 dict\n\nA39F2C9E05A3\n0011223344ff\nshort\nTOOLONGTOOLONG0\n"
+        val keys = RecoveredKeyStore.importProxmarkDict(text)
+        assertEquals(2, keys.size)
+        assertEquals("A39F2C9E05A3", hex6(keys[0]))
+        assertEquals("0011223344FF", hex6(keys[1])) // case-normalised on parse
+    }
+
+    @Test fun proxmarkImportDedupesCaseInsensitively() {
+        val keys = RecoveredKeyStore.importProxmarkDict("a39f2c9e05a3\nA39F2C9E05A3\n")
+        assertEquals(1, keys.size)
+    }
+
+    @Test fun proxmarkExportImportRoundTripYieldsAbsoluteKeySet() {
+        val recs = listOf(
+            abs(0x75E1D628, "A39F2C9E05A3", 0),
+            abs(0xAABBCCDD, "010203040506", 7),
+            clone(0x11223344),                        // excluded from a key dict
+        )
+        val keys = RecoveredKeyStore.importProxmarkDict(RecoveredKeyStore.exportProxmarkDict(recs))
+        assertEquals(setOf("010203040506", "A39F2C9E05A3"), keys.map { hex6(it) }.toSet())
+    }
 }

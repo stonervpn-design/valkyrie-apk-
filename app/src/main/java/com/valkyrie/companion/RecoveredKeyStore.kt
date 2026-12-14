@@ -114,6 +114,36 @@ object RecoveredKeyStore {
         return out
     }
 
+    // ---- Proxmark3 Hitag2 key dictionary (.dic) ----
+    // pm3's `lf hitag` dictionary is a flat key list: one 12-hex-char key per line, '#' comments,
+    // no UID. Only absolute 48-bit keys are usable keys (clone secrets are not), so those are
+    // excluded. Keys are deduplicated across UIDs (one car's key may be shared) and sorted for a
+    // stable, diff-friendly file.
+    private const val PM3_HEADER =
+        "# Valkyrie Hitag2 key dictionary for Proxmark3 (lf hitag) — one 48-bit key per line."
+
+    /** Emit a Proxmark3-compatible .dic of the absolute keys (deduped, uppercase, sorted). */
+    fun exportProxmarkDict(records: List<Record>): String {
+        val keys = records.filter { it.absolute && it.key.size == 6 }
+            .map { r -> r.key.joinToString("") { "%02X".format(it) } }
+            .distinct().sorted()
+        return (listOf(PM3_HEADER) + keys).joinToString("\n") + "\n"
+    }
+
+    /** Parse a Proxmark3 .dic into 6-byte keys (case-insensitive, deduped; comments/malformed skipped). */
+    fun importProxmarkDict(text: String): List<ByteArray> {
+        val seen = LinkedHashMap<String, ByteArray>()
+        for (raw in text.lineSequence()) {
+            val line = raw.trim()
+            if (line.isEmpty() || line.startsWith("#")) continue
+            val tok = line.split(Regex("\\s+")).firstOrNull() ?: continue
+            if (tok.length != 12 || !tok.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) continue
+            val up = tok.uppercase()
+            if (up !in seen) seen[up] = ByteArray(6) { tok.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+        }
+        return seen.values.toList()
+    }
+
     /** Add [incoming] records only for UIDs not already in [existing] — existing wins (richer metadata). */
     fun addMissing(existing: List<Record>, incoming: List<Record>): List<Record> {
         val have = existing.map { it.uid and 0xFFFFFFFFL }.toSet()
