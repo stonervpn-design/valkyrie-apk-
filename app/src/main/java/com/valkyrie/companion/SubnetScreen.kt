@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,7 +27,17 @@ import com.valkyrie.companion.ui.ValkyrieMono
 /** IPv4 subnet / CIDR calculator — network, broadcast, host range, mask, count. Offline. */
 @Composable
 fun SubnetScreen(onClose: () -> Unit) {
-    var cidr by remember { mutableStateOf("192.168.1.10/24") }
+    val ctx = LocalContext.current
+    val seedCidr = remember {
+        TargetStore(ctx).active?.let {
+            when (it.type) {
+                TargetType.CIDR -> it.value
+                TargetType.IPV4 -> "${it.value}/24"
+                else -> null
+            }
+        } ?: "192.168.1.10/24"
+    }
+    var cidr by remember { mutableStateOf(seedCidr) }
     var out by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
 
     fun calc() {
