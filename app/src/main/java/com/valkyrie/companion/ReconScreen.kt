@@ -113,6 +113,7 @@ fun ReconScreen(onClose: () -> Unit) {
 private fun httpBanner(host: String, port: Int): String = runCatching {
     Socket().use { s ->
         s.connect(InetSocketAddress(host, port), 450)
+        s.soTimeout = 600
         s.getOutputStream().write("HEAD / HTTP/1.0\r\nHost: $host\r\n\r\n".toByteArray())
         s.getInputStream().bufferedReader().useLines { seq ->
             val server = seq.firstOrNull { it.startsWith("Server:", true) }

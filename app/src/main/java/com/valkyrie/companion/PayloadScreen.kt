@@ -3,6 +3,9 @@ package com.valkyrie.companion
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +53,9 @@ fun PayloadScreen(onClose: () -> Unit) {
     var lport by remember { mutableStateOf("4444") }
     var serving by remember { mutableStateOf(false) }
     var hits by remember { mutableStateOf(0) }
+    val main = remember { Handler(Looper.getMainLooper()) }
+
+    DisposableEffect(Unit) { onDispose { server.stop() } }
 
     val port = lport.toIntOrNull() ?: 0
     val payload = if (lhost.isNotBlank() && port in 1..65535) PayloadGen.generate(type, lhost, port) else "set LHOST + LPORT"
@@ -90,7 +96,7 @@ fun PayloadScreen(onClose: () -> Unit) {
                     )
                     if (!serving) {
                         SecButton("Serve on :$port", Modifier.fillMaxWidth(), accent = true, enabled = lhost.isNotBlank() && port in 1..65535) {
-                            if (server.start(port, PayloadGen.servedBody(lhost, port)) { hits = server.hits }) serving = true
+                            if (server.start(port, PayloadGen.servedBody(lhost, port)) { main.post { hits = server.hits } }) serving = true
                         }
                     } else {
                         SecButton("Stop serving", Modifier.fillMaxWidth()) { server.stop(); serving = false }

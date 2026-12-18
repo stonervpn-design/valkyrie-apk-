@@ -1,5 +1,8 @@
 package com.valkyrie.companion
 
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +38,9 @@ fun MitmScreen(onClose: () -> Unit) {
     var port by remember { mutableStateOf("8081") }
     var running by remember { mutableStateOf(false) }
     val log = remember { mutableStateListOf<String>() }
+    val main = remember { Handler(Looper.getMainLooper()) }
+
+    DisposableEffect(Unit) { onDispose { proxy.stop() } }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -52,7 +58,7 @@ fun MitmScreen(onClose: () -> Unit) {
                 } else {
                     SecButton("Start proxy", Modifier.fillMaxWidth(), accent = true, enabled = (port.toIntOrNull() ?: 0) in 1..65535) {
                         val p = port.toInt()
-                        if (proxy.start(p) { line -> log.add(0, line); if (log.size > 200) log.removeAt(log.size - 1) }) running = true
+                        if (proxy.start(p) { line -> main.post { log.add(0, line); if (log.size > 200) log.removeAt(log.size - 1) } }) running = true
                     }
                 }
                 Text("HTTP logged in full; HTTPS tunnelled (host only — no TLS interception).", color = Valkyrie.faint, fontSize = 10.sp)

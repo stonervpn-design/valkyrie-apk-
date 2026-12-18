@@ -1,27 +1,29 @@
 package com.valkyrie.companion
 
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.ServerSocket
-import java.net.SocketException
+import java.net.Socket
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
  * Minimal single-file HTTP host for fetch-exec payloads: serves one body at every path on a chosen
  * port, on the phone's LAN. Authorised engagement use. HTTP only, no TLS. Start/stop from the UI.
+ *
+ * Each connection is handled on its own short-lived daemon thread with a read timeout, so a silent
+ * client cannot wedge the accept loop and [stop] stays reliable. Sockets are closed on every path.
  */
 class PayloadServer {
     @Volatile private var socket: ServerSocket? = null
     @Volatile var running: Boolean = false
         private set
-    @Volatile var hits: Int = 0
-        private set
+    private val hitCount = AtomicInteger(0)
+    val hits: Int get() = hitCount.get()
 
     fun start(port: Int, body: String, onHit: (() -> Unit)? = null): Boolean {
         if (running) return true
         return try {
             val s = ServerSocket(port)
-            socket = s; running = true; hits = 0
+            socket = s; running = true; hitCount.set(0)
             val payload = body.toByteArray()
             val header = (
                 "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n" +
@@ -31,20 +33,9 @@ class PayloadServer {
                 while (running) {
                     try {
                         val c = s.accept()
-                        // drain the request line(s) so the client doesn't RST
-                        runCatching {
-                            val r = BufferedReader(InputStreamReader(c.getInputStream()))
-                            var line = r.readLine()
-                            while (!line.isNullOrEmpty()) line = r.readLine()
-                        }
-                        c.getOutputStream().apply { write(header); write(payload); flush() }
-                        c.close()
-                        hits++
-                        onHit?.invoke()
-                    } catch (_: SocketException) {
-                        // socket closed by stop()
+                        thread(isDaemon = true) { serve(c, header, payload, onHit) }
                     } catch (_: Exception) {
-                        // ignore a single bad client
+                        // socket closed by stop()
                     }
                 }
             }
@@ -54,9 +45,38 @@ class PayloadServer {
         }
     }
 
+    private fun serve(c: Socket, header: ByteArray, payload: ByteArray, onHit: (() -> Unit)?) {
+        try {
+            c.soTimeout = READ_TIMEOUT
+            // drain the request line(s) so the client doesn't RST; a stalled client times out
+            runCatching {
+                val input = c.getInputStream()
+                var prev = -1
+                var count = 0
+                while (count < 8192) {
+                    val b = input.read()
+                    if (b == -1) break
+                    if (prev == '\r'.code && b == '\n'.code) break // first CRLF = end of request line
+                    prev = b; count++
+                }
+            }
+            c.getOutputStream().apply { write(header); write(payload); flush() }
+            hitCount.incrementAndGet()
+            onHit?.invoke()
+        } catch (_: Exception) {
+            // bad/slow client — drop it
+        } finally {
+            runCatching { c.close() }
+        }
+    }
+
     fun stop() {
         running = false
         runCatching { socket?.close() }
         socket = null
+    }
+
+    private companion object {
+        const val READ_TIMEOUT = 10000
     }
 }

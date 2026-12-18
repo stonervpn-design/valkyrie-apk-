@@ -34,4 +34,15 @@ object MitmParser {
         val p = hostPort.substringAfterLast(':', "").toIntOrNull() ?: default
         return (if (h.isBlank()) hostPort else h) to p
     }
+
+    private val HOP_BY_HOP = setOf("connection", "proxy-connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade")
+
+    /** Request body length from the header lines (0 when absent/invalid). */
+    fun contentLength(headers: List<String>): Int =
+        headers.firstOrNull { it.substringBefore(':').trim().equals("Content-Length", true) }
+            ?.substringAfter(':')?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+
+    /** Drop hop-by-hop headers before forwarding upstream. */
+    fun stripHopByHop(headers: List<String>): List<String> =
+        headers.filterNot { it.substringBefore(':').trim().lowercase() in HOP_BY_HOP }
 }
