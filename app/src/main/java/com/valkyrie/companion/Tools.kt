@@ -269,6 +269,9 @@ fun ToolsScreen(fle: FlipperBle, openTarget: String?, onOpenTarget: (String) -> 
     if (openTarget == "targets") {
         TargetsScreen(onClose); return
     }
+    if (openTarget == "deckreport") {
+        DeckReportScreen(onClose); return
+    }
     if (openTarget == "hitag2") {
         Hitag2OffloadScreen(fle, onClose); return
     }

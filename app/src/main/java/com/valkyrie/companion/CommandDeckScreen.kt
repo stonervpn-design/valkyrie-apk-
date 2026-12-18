@@ -70,7 +70,7 @@ fun CommandDeckScreen(onOpenTarget: (String) -> Unit, onClose: () -> Unit) {
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SecButton("Change target", Modifier.fillMaxWidth(0.5f)) { onOpenTarget("targets") }
-            SecButton("Report ($findingCount)", Modifier.fillMaxWidth()) { onOpenTarget("report") }
+            SecButton("Findings ($findingCount)", Modifier.fillMaxWidth()) { onOpenTarget("deckreport") }
         }
 
         Text("ATTACKS FOR THIS TARGET", color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 10.sp)
