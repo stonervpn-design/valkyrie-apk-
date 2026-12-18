@@ -32,6 +32,7 @@ fun CommandDeckScreen(onOpenTarget: (String) -> Unit, onClose: () -> Unit) {
     val findings = remember { FindingsStore(ctx) }
     val active = remember { store.active }
     val applicable = remember(active?.id) { active?.let { ToolTargeting.toolsForTarget(it.type) } ?: emptyList() }
+    val hasPlaybooks = remember(active?.id) { active?.let { Playbooks.forTarget(it.type).isNotEmpty() } ?: false }
     val findingCount = remember { findings.all().size }
 
     Column(
@@ -90,7 +91,6 @@ fun CommandDeckScreen(onOpenTarget: (String) -> Unit, onClose: () -> Unit) {
             }
         }
 
-        // Phase-2 seam: chained playbooks (scan → capture → crack → report) land here.
-        SecButton("Run playbook (soon)", Modifier.fillMaxWidth(), enabled = false) {}
+        SecButton("Playbooks", Modifier.fillMaxWidth(), enabled = hasPlaybooks) { onOpenTarget("playbooks") }
     }
 }
