@@ -32,6 +32,8 @@ import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -119,6 +121,8 @@ internal val tools = listOf(
     Tool("payload", "Payloads", "reverse shell · fetch-exec · LAN host", Icons.Outlined.Terminal),
     Tool("recon", "Target Recon", "rDNS · ports · HTTP banner", Icons.Outlined.TravelExplore),
     Tool("badusb", "BadUSB", "DuckyScript editor · lint · library", Icons.Outlined.Keyboard),
+    Tool("mitm", "MITM Proxy", "HTTP intercept · HTTPS tunnel", Icons.Outlined.SwapHoriz),
+    Tool("qr", "QR Payloads", "Wi-Fi join · URL · data strings", Icons.Outlined.QrCode2),
     Tool("keeloq", "KeeLoq Crack", "204-key store", Icons.Outlined.Lock),
     Tool("hitag2", "Hitag2 Recover", "SAT offload", Icons.Outlined.Key),
     Tool("cipherlab", "Car Cipher Lab", "DST40/80 · AUT64 · iClass · JLR", Icons.Outlined.Lock),
@@ -230,7 +234,7 @@ private val toolById = tools.associateBy { it.id }
 
 internal val groups = listOf(
     ToolGroup("⌘ Command Deck", listOf("deck", "targets", "loot")),
-    ToolGroup("⚡ Offense", listOf("payload", "recon", "badusb")),
+    ToolGroup("⚡ Offense", listOf("payload", "recon", "badusb", "mitm", "qr")),
     ToolGroup("Sub-GHz · Crack", listOf("keeloq", "hitag2", "renault", "psa", "cipherlab")),
     ToolGroup("Car & Fobs", listOf("carclone", "pandora", "siggen", "freq")),
     ToolGroup("Wi-Fi · Attack", listOf("marauder", "glitch", "valkyriewps", "blespam", "portal")),
@@ -294,6 +298,12 @@ fun ToolsScreen(fle: FlipperBle, openTarget: String?, onOpenTarget: (String) -> 
     }
     if (openTarget == "badusb") {
         BadUsbScreen(onClose); return
+    }
+    if (openTarget == "mitm") {
+        MitmScreen(onClose); return
+    }
+    if (openTarget == "qr") {
+        QrScreen(onClose); return
     }
     if (openTarget == "hitag2") {
         Hitag2OffloadScreen(fle, onClose); return
