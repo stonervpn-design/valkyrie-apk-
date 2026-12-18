@@ -29,7 +29,9 @@ import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.GpsFixed
-import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -114,6 +116,9 @@ internal val tools = listOf(
     Tool("deck", "Command Deck", "target → attacks, one tap", Icons.Outlined.Dashboard),
     Tool("targets", "Targets", "define once · reuse everywhere", Icons.Outlined.GpsFixed),
     Tool("loot", "Loot Vault", "handshakes · hashes · dumps · creds", Icons.Outlined.Inventory2),
+    Tool("payload", "Payloads", "reverse shell · fetch-exec · LAN host", Icons.Outlined.Terminal),
+    Tool("recon", "Target Recon", "rDNS · ports · HTTP banner", Icons.Outlined.TravelExplore),
+    Tool("badusb", "BadUSB", "DuckyScript editor · lint · library", Icons.Outlined.Keyboard),
     Tool("keeloq", "KeeLoq Crack", "204-key store", Icons.Outlined.Lock),
     Tool("hitag2", "Hitag2 Recover", "SAT offload", Icons.Outlined.Key),
     Tool("cipherlab", "Car Cipher Lab", "DST40/80 · AUT64 · iClass · JLR", Icons.Outlined.Lock),
@@ -225,6 +230,7 @@ private val toolById = tools.associateBy { it.id }
 
 internal val groups = listOf(
     ToolGroup("⌘ Command Deck", listOf("deck", "targets", "loot")),
+    ToolGroup("⚡ Offense", listOf("payload", "recon", "badusb")),
     ToolGroup("Sub-GHz · Crack", listOf("keeloq", "hitag2", "renault", "psa", "cipherlab")),
     ToolGroup("Car & Fobs", listOf("carclone", "pandora", "siggen", "freq")),
     ToolGroup("Wi-Fi · Attack", listOf("marauder", "glitch", "valkyriewps", "blespam", "portal")),
@@ -279,6 +285,15 @@ fun ToolsScreen(fle: FlipperBle, openTarget: String?, onOpenTarget: (String) -> 
     }
     if (openTarget == "loot") {
         LootScreen(onClose); return
+    }
+    if (openTarget == "payload") {
+        PayloadScreen(onClose); return
+    }
+    if (openTarget == "recon") {
+        ReconScreen(onClose); return
+    }
+    if (openTarget == "badusb") {
+        BadUsbScreen(onClose); return
     }
     if (openTarget == "hitag2") {
         Hitag2OffloadScreen(fle, onClose); return
