@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,7 +48,11 @@ private val PORTS = listOf(
 
 @Composable
 fun NetToolsScreen(onClose: () -> Unit) {
-    var host by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
+    val seedHost = remember {
+        TargetStore(ctx).active?.takeIf { it.type == TargetType.IPV4 || it.type == TargetType.HOST }?.value ?: ""
+    }
+    var host by remember { mutableStateOf(seedHost) }
     var busy by remember { mutableStateOf(false) }
     val out = remember { mutableStateListOf<String>() }
     val scope = rememberCoroutineScope()

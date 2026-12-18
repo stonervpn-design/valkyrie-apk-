@@ -52,6 +52,8 @@ fun LanScanScreen(onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val activeTarget = remember { TargetStore(ctx).active }
+    val findings = remember { FindingsStore(ctx) }
     val self = remember { localIpv4(ctx) }           // Pair(ip, prefix) or null
     val hosts = remember { mutableStateListOf<LanScan.Host>() }
     var busy by remember { mutableStateOf(false) }
@@ -79,6 +81,15 @@ fun LanScanScreen(onClose: () -> Unit) {
             hosts.sortBy { LanScan.ipToInt(it.ip) ?: 0 }
             busy = false
             status = "Found ${hosts.size} live host(s) of ${targets.size} scanned."
+            if (hosts.isNotEmpty()) {
+                findings.add(
+                    Finding(
+                        findings.newId(), System.currentTimeMillis(), activeTarget?.id, "lanscan",
+                        Severity.INFO, "${hosts.size} LAN host(s) on /${s.second}",
+                        hosts.joinToString(" ") { it.ip },
+                    ),
+                )
+            }
         }
     }
 

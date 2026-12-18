@@ -230,7 +230,7 @@ internal val groups = listOf(
     ToolGroup("Counter-Surveillance", listOf("survsweep", "tetra", "bletrack", "metaglasses", "eviltwin", "magfind", "ultrasonic")),
     ToolGroup("Wi-Fi · Defense", listOf("netguard", "wifiaudit")),
     ToolGroup("Assessment", listOf("detcheck", "attackmap", "report")),
-    ToolGroup("Recon & Analysis", listOf("band", "wifianalyze", "lanscan", "bleexplore", "beacon", "services", "nettools", "gps", "bleadv")),
+    ToolGroup("Recon & Analysis", listOf("band", "subghzviewer", "wifianalyze", "lanscan", "bleexplore", "beacon", "services", "nettools", "gps", "bleadv")),
     ToolGroup("NFC · Read Cards & Tags", listOf("tagid", "mifare", "emv", "desfire", "felica", "epassport", "ntagtools", "nfclog", "apdu")),
     ToolGroup("NFC · Write / Clone / Emulate", listOf("nfcwrite", "ntagclone", "nfcv", "tagmaker", "chameleon", "evilrelay")),
     ToolGroup("Utilities", listOf("hashtool", "http", "totp", "subnet", "pwgen", "aes")),

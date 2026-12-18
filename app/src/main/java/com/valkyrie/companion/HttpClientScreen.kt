@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,7 +35,19 @@ import java.net.URL
  *  IoT boxes and APIs on your LAN (pairs with the Network Toolkit's port scan). */
 @Composable
 fun HttpClientScreen(onClose: () -> Unit) {
-    var url by remember { mutableStateOf("http://") }
+    val ctx = LocalContext.current
+    val activeTarget = remember { TargetStore(ctx).active }
+    val findings = remember { FindingsStore(ctx) }
+    val seedUrl = remember {
+        activeTarget?.let {
+            when (it.type) {
+                TargetType.URL -> it.value
+                TargetType.HOST, TargetType.IPV4 -> "http://${it.value}"
+                else -> null
+            }
+        } ?: "http://"
+    }
+    var url by remember { mutableStateOf(seedUrl) }
     var method by remember { mutableStateOf("GET") }
     var header by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
@@ -55,6 +68,13 @@ fun HttpClientScreen(onClose: () -> Unit) {
                 if (method == "POST") { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }
                 val code = c.responseCode
                 status = "$code ${c.responseMessage ?: ""}"
+                findings.add(
+                    Finding(
+                        findings.newId(), System.currentTimeMillis(), activeTarget?.id, "http",
+                        if (code in 200..399) Severity.INFO else Severity.LOW,
+                        "HTTP $code $method", url.trim(),
+                    ),
+                )
                 headers = c.headerFields.entries.filter { it.key != null }.joinToString("\n") { "${it.key}: ${it.value.joinToString(", ")}" }
                 val stream = if (code in 200..399) c.inputStream else c.errorStream
                 respBody = stream?.bufferedReader()?.use { it.readText() }?.take(8000) ?: ""
