@@ -25,7 +25,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -107,12 +110,15 @@ import kotlinx.coroutines.withContext
 data class Tool(val id: String, val name: String, val desc: String, val icon: ImageVector)
 
 internal val tools = listOf(
+    Tool("deck", "Command Deck", "target → attacks, one tap", Icons.Outlined.Dashboard),
+    Tool("targets", "Targets", "define once · reuse everywhere", Icons.Outlined.GpsFixed),
     Tool("keeloq", "KeeLoq Crack", "204-key store", Icons.Outlined.Lock),
     Tool("hitag2", "Hitag2 Recover", "SAT offload", Icons.Outlined.Key),
     Tool("cipherlab", "Car Cipher Lab", "DST40/80 · AUT64 · iClass · JLR", Icons.Outlined.Lock),
     Tool("renault", "Renault Seed", "seed → clone", Icons.Outlined.Bolt),
     Tool("siggen", "Signal Gen", "replay / TX", Icons.Outlined.GraphicEq),
     Tool("freq", "Freq Analyzer", "sweep 300–928M", Icons.Outlined.Radar),
+    Tool("subghzviewer", "SubGHz Viewer", "waveform · trim .sub", Icons.Outlined.Timeline),
     Tool("band", "Band Analyzer", "2.4/5 GHz · phone WiFi+BLE", Icons.Outlined.Wifi),
     Tool("wificrack", "Handshake Crack", "WPA PMKID · on-phone", Icons.Outlined.NetworkCheck),
     Tool("handmgr", "Handshake Mgr", "WPA captures → crack", Icons.Outlined.Fingerprint),
@@ -216,6 +222,7 @@ data class ToolGroup(val name: String, val ids: List<String>)
 private val toolById = tools.associateBy { it.id }
 
 internal val groups = listOf(
+    ToolGroup("⌘ Command Deck", listOf("deck", "targets")),
     ToolGroup("Sub-GHz · Crack", listOf("keeloq", "hitag2", "renault", "psa", "cipherlab")),
     ToolGroup("Car & Fobs", listOf("carclone", "pandora", "siggen", "freq")),
     ToolGroup("Wi-Fi · Attack", listOf("marauder", "glitch", "valkyriewps", "blespam", "portal")),
@@ -256,6 +263,12 @@ val NhGroupIds = setOf(
 fun ToolsScreen(fle: FlipperBle, openTarget: String?, onOpenTarget: (String) -> Unit, onClose: () -> Unit) {
     // System back closes an open tool sub-screen instead of exiting the app.
     BackHandler(enabled = openTarget != null) { onClose() }
+    if (openTarget == "deck") {
+        CommandDeckScreen(onOpenTarget, onClose); return
+    }
+    if (openTarget == "targets") {
+        TargetsScreen(onClose); return
+    }
     if (openTarget == "hitag2") {
         Hitag2OffloadScreen(fle, onClose); return
     }
@@ -429,6 +442,9 @@ fun ToolsScreen(fle: FlipperBle, openTarget: String?, onOpenTarget: (String) -> 
     }
     if (openTarget == "remote") {
         RemoteScreen(fle, onClose); return
+    }
+    if (openTarget == "subghzviewer") {
+        SubGhzViewerScreen(fle, onClose); return
     }
     if (openTarget == "hue" && BuildConfig.PRIVATE_BUILD) {
         HueScreen(onClose); return
