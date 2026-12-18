@@ -45,4 +45,33 @@ class EngagementReportTest {
         assertTrue(r.contains("# Clean"))
         assertTrue(r.contains("No weak networks") || r.contains("0 weak"))
     }
+
+    // --- Command Deck: generic findings report ---
+
+    @Test fun findingsReportWithNoFindingsIsValid() {
+        val r = EngagementReport.buildFromFindings("Deck Run", 0L, emptyList(), emptyList())
+        assertTrue(r.contains("# Deck Run"))
+        assertTrue(r.contains("No findings"))
+    }
+
+    @Test fun findingsReportGroupsBySeverityCriticalFirst() {
+        val findings = listOf(
+            Finding("a", 0L, "t1", "wifiaudit", Severity.LOW, "Low thing", "d"),
+            Finding("b", 0L, "t1", "lanscan", Severity.CRITICAL, "Crit thing", "d"),
+        )
+        val targets = listOf(Target("t1", "Gateway", TargetType.IPV4, "10.0.0.1"))
+        val r = EngagementReport.buildFromFindings("Deck Run", 0L, targets, findings)
+        assertTrue(r.contains("Crit thing"))
+        assertTrue(r.contains("Low thing"))
+        assertTrue("CRITICAL must render before LOW", r.indexOf("Crit thing") < r.indexOf("Low thing"))
+        assertTrue(r.contains("2 finding"))
+    }
+
+    @Test fun findingWithNullTargetRendersWithoutCrash() {
+        val r = EngagementReport.buildFromFindings(
+            "Deck Run", 0L, emptyList(),
+            listOf(Finding("x", 0L, null, "http", Severity.INFO, "200 OK", "root")),
+        )
+        assertTrue(r.contains("200 OK"))
+    }
 }
