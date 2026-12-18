@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.GpsFixed
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -112,6 +113,7 @@ data class Tool(val id: String, val name: String, val desc: String, val icon: Im
 internal val tools = listOf(
     Tool("deck", "Command Deck", "target → attacks, one tap", Icons.Outlined.Dashboard),
     Tool("targets", "Targets", "define once · reuse everywhere", Icons.Outlined.GpsFixed),
+    Tool("loot", "Loot Vault", "handshakes · hashes · dumps · creds", Icons.Outlined.Inventory2),
     Tool("keeloq", "KeeLoq Crack", "204-key store", Icons.Outlined.Lock),
     Tool("hitag2", "Hitag2 Recover", "SAT offload", Icons.Outlined.Key),
     Tool("cipherlab", "Car Cipher Lab", "DST40/80 · AUT64 · iClass · JLR", Icons.Outlined.Lock),
@@ -222,7 +224,7 @@ data class ToolGroup(val name: String, val ids: List<String>)
 private val toolById = tools.associateBy { it.id }
 
 internal val groups = listOf(
-    ToolGroup("⌘ Command Deck", listOf("deck", "targets")),
+    ToolGroup("⌘ Command Deck", listOf("deck", "targets", "loot")),
     ToolGroup("Sub-GHz · Crack", listOf("keeloq", "hitag2", "renault", "psa", "cipherlab")),
     ToolGroup("Car & Fobs", listOf("carclone", "pandora", "siggen", "freq")),
     ToolGroup("Wi-Fi · Attack", listOf("marauder", "glitch", "valkyriewps", "blespam", "portal")),
@@ -274,6 +276,9 @@ fun ToolsScreen(fle: FlipperBle, openTarget: String?, onOpenTarget: (String) -> 
     }
     if (openTarget == "playbooks") {
         PlaybookScreen(onOpenTarget, onClose); return
+    }
+    if (openTarget == "loot") {
+        LootScreen(onClose); return
     }
     if (openTarget == "hitag2") {
         Hitag2OffloadScreen(fle, onClose); return
