@@ -25,7 +25,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.GpsFixed
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -107,12 +115,21 @@ import kotlinx.coroutines.withContext
 data class Tool(val id: String, val name: String, val desc: String, val icon: ImageVector)
 
 internal val tools = listOf(
+    Tool("deck", "Command Deck", "target → attacks, one tap", Icons.Outlined.Dashboard),
+    Tool("targets", "Targets", "define once · reuse everywhere", Icons.Outlined.GpsFixed),
+    Tool("loot", "Loot Vault", "handshakes · hashes · dumps · creds", Icons.Outlined.Inventory2),
+    Tool("payload", "Payloads", "reverse shell · fetch-exec · LAN host", Icons.Outlined.Terminal),
+    Tool("recon", "Target Recon", "rDNS · ports · HTTP banner", Icons.Outlined.TravelExplore),
+    Tool("badusb", "BadUSB", "DuckyScript editor · lint · library", Icons.Outlined.Keyboard),
+    Tool("mitm", "MITM Proxy", "HTTP intercept · HTTPS tunnel", Icons.Outlined.SwapHoriz),
+    Tool("qr", "QR Payloads", "Wi-Fi join · URL · data strings", Icons.Outlined.QrCode2),
     Tool("keeloq", "KeeLoq Crack", "204-key store", Icons.Outlined.Lock),
     Tool("hitag2", "Hitag2 Recover", "SAT offload", Icons.Outlined.Key),
     Tool("cipherlab", "Car Cipher Lab", "DST40/80 · AUT64 · iClass · JLR", Icons.Outlined.Lock),
     Tool("renault", "Renault Seed", "seed → clone", Icons.Outlined.Bolt),
     Tool("siggen", "Signal Gen", "replay / TX", Icons.Outlined.GraphicEq),
     Tool("freq", "Freq Analyzer", "sweep 300–928M", Icons.Outlined.Radar),
+    Tool("subghzviewer", "SubGHz Viewer", "waveform · trim .sub", Icons.Outlined.Timeline),
     Tool("band", "Band Analyzer", "2.4/5 GHz · phone WiFi+BLE", Icons.Outlined.Wifi),
     Tool("wificrack", "Handshake Crack", "WPA PMKID · on-phone", Icons.Outlined.NetworkCheck),
     Tool("handmgr", "Handshake Mgr", "WPA captures → crack", Icons.Outlined.Fingerprint),
@@ -216,6 +233,8 @@ data class ToolGroup(val name: String, val ids: List<String>)
 private val toolById = tools.associateBy { it.id }
 
 internal val groups = listOf(
+    ToolGroup("⌘ Command Deck", listOf("deck", "targets", "loot")),
+    ToolGroup("⚡ Offense", listOf("payload", "recon", "badusb", "mitm", "qr")),
     ToolGroup("Sub-GHz · Crack", listOf("keeloq", "hitag2", "renault", "psa", "cipherlab")),
     ToolGroup("Car & Fobs", listOf("carclone", "pandora", "siggen", "freq")),
     ToolGroup("Wi-Fi · Attack", listOf("marauder", "glitch", "valkyriewps", "blespam", "portal")),
@@ -223,7 +242,7 @@ internal val groups = listOf(
     ToolGroup("Counter-Surveillance", listOf("survsweep", "tetra", "bletrack", "metaglasses", "eviltwin", "magfind", "ultrasonic")),
     ToolGroup("Wi-Fi · Defense", listOf("netguard", "wifiaudit")),
     ToolGroup("Assessment", listOf("detcheck", "attackmap", "report")),
-    ToolGroup("Recon & Analysis", listOf("band", "wifianalyze", "lanscan", "bleexplore", "beacon", "services", "nettools", "gps", "bleadv")),
+    ToolGroup("Recon & Analysis", listOf("band", "subghzviewer", "wifianalyze", "lanscan", "bleexplore", "beacon", "services", "nettools", "gps", "bleadv")),
     ToolGroup("NFC · Read Cards & Tags", listOf("tagid", "mifare", "emv", "desfire", "felica", "epassport", "ntagtools", "nfclog", "apdu")),
     ToolGroup("NFC · Write / Clone / Emulate", listOf("nfcwrite", "ntagclone", "nfcv", "tagmaker", "chameleon", "evilrelay")),
     ToolGroup("Utilities", listOf("hashtool", "http", "totp", "subnet", "pwgen", "aes")),
@@ -256,6 +275,36 @@ val NhGroupIds = setOf(
 fun ToolsScreen(fle: FlipperBle, openTarget: String?, onOpenTarget: (String) -> Unit, onClose: () -> Unit) {
     // System back closes an open tool sub-screen instead of exiting the app.
     BackHandler(enabled = openTarget != null) { onClose() }
+    if (openTarget == "deck") {
+        CommandDeckScreen(onOpenTarget, onClose); return
+    }
+    if (openTarget == "targets") {
+        TargetsScreen(onClose); return
+    }
+    if (openTarget == "deckreport") {
+        DeckReportScreen(onClose); return
+    }
+    if (openTarget == "playbooks") {
+        PlaybookScreen(onOpenTarget, onClose); return
+    }
+    if (openTarget == "loot") {
+        LootScreen(onClose); return
+    }
+    if (openTarget == "payload") {
+        PayloadScreen(onClose); return
+    }
+    if (openTarget == "recon") {
+        ReconScreen(onClose); return
+    }
+    if (openTarget == "badusb") {
+        BadUsbScreen(onClose); return
+    }
+    if (openTarget == "mitm") {
+        MitmScreen(onClose); return
+    }
+    if (openTarget == "qr") {
+        QrScreen(onClose); return
+    }
     if (openTarget == "hitag2") {
         Hitag2OffloadScreen(fle, onClose); return
     }
@@ -429,6 +478,9 @@ fun ToolsScreen(fle: FlipperBle, openTarget: String?, onOpenTarget: (String) -> 
     }
     if (openTarget == "remote") {
         RemoteScreen(fle, onClose); return
+    }
+    if (openTarget == "subghzviewer") {
+        SubGhzViewerScreen(fle, onClose); return
     }
     if (openTarget == "hue" && BuildConfig.PRIVATE_BUILD) {
         HueScreen(onClose); return
