@@ -154,7 +154,7 @@ suspend fun emulate(c: ChameleonBle, read: ReadCard, onStatus: (String) -> Unit,
     } else if (read.hfUid != null) {
         val slot = activeSlot(c)
         c.cmd(ChameleonProto.SET_SLOT_DATA_DEFAULT, ChameleonProto.setSlotDataDefault(slot, ChameleonProto.TT_MIFARE_1K)) // MIFARE 1K
-        c.cmd(ChameleonProto.HF14A_SET_ANTI_COLL, ChameleonProto.setAntiColl(read.hfUid, read.atqa ?: byteArrayOf(0, 4), read.sak))
+        c.cmd(ChameleonProto.HF14A_SET_ANTI_COLL, ChameleonProto.setAntiColl(read.hfUid, read.atqa ?: byteArrayOf(0x04, 0x00), read.sak))
         if (read.blk0 != null) c.cmd(ChameleonProto.MF1_WRITE_EMU_BLOCK, ChameleonProto.writeEmuBlock(0, read.blk0))
         val (st, _) = c.cmd(ChameleonProto.SLOT_DATA_CONFIG_SAVE)
         onStatus(if (st == ChameleonProto.STATUS_SUCCESS) "Emulating UID ${hx(read.hfUid)} (MIFARE 1K)." else "Emulate configured (save status ${"%02X".format(st)}).")
@@ -162,15 +162,21 @@ suspend fun emulate(c: ChameleonBle, read: ReadCard, onStatus: (String) -> Unit,
     onDone()
 }
 
+/** Build a MIFARE Classic block 0 (manufacturer block) for a gen1a magic-card clone:
+ *  UID | BCC (XOR of the UID bytes) | SAK | ATQA (low byte first) | zero padding to 16. Pure. */
+internal fun mifareBlock0(uid: ByteArray, sak: Int, atqa: ByteArray): ByteArray {
+    val b = ByteArray(16)
+    val ul = minOf(4, uid.size); System.arraycopy(uid, 0, b, 0, ul)
+    var bcc = 0; for (i in 0 until ul) bcc = bcc xor (uid[i].toInt() and 0xFF)
+    b[4] = bcc.toByte(); b[5] = sak.toByte(); b[6] = atqa[0]; b[7] = atqa[1]
+    return b
+}
+
 /** Write a captured MIFARE UID (block 0) onto a gen1a magic card via the backdoor sequence. */
 suspend fun writeGen1aUid(c: ChameleonBle, read: ReadCard, onStatus: (String) -> Unit, onDone: () -> Unit) {
     val uid = read.hfUid ?: run { onStatus("Read a MIFARE card first."); onDone(); return }
     readerMode(c)
-    val blk0 = read.blk0 ?: ByteArray(16).also {
-        val ul = minOf(4, uid.size); System.arraycopy(uid, 0, it, 0, ul)
-        it[4] = (uid[0].toInt() xor uid[1].toInt() xor uid[2].toInt() xor uid[3].toInt()).toByte()
-        it[5] = read.sak.toByte(); val a = read.atqa ?: byteArrayOf(0, 4); it[6] = a[0]; it[7] = a[1]
-    }
+    val blk0 = read.blk0 ?: mifareBlock0(uid, read.sak, read.atqa ?: byteArrayOf(0x04, 0x00))
     suspend fun raw(opts: Int, bitlen: Int, data: ByteArray): Boolean {
         val (st, rd) = c.cmd(ChameleonProto.HF14A_RAW, ChameleonProto.hf14aRaw(opts, 100, bitlen, data), 2000)
         return st == HF_OK && rd != null && rd.isNotEmpty() && (rd[0].toInt() and 0xFF) == 0x0A
