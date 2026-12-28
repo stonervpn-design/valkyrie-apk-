@@ -41,6 +41,9 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Default would also try the obsolete 'tools' package, which no longer exists and fails.
+          packages: platform-tools
 
       - name: Install SDK platform 37 + NDK
         run: sdkmanager "platforms;android-37" "ndk;26.1.10909125" "cmake;3.22.1"
