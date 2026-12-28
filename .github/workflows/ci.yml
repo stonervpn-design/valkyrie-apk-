@@ -46,7 +46,19 @@ jobs:
           packages: platform-tools
 
       - name: Install SDK platform 37 + NDK
-        run: sdkmanager "platforms;android-37" "ndk;26.1.10909125" "cmake;3.22.1"
+        run: |
+          # API 37 (Android 17) is published under the minor-version scheme (platforms;android-37.0,
+          # -37.1, ...), so there is no bare "platforms;android-37". Discover the package rather than
+          # hard-code the suffix; install the lowest (stable) one. AGP resolves compileSdk=37 to it.
+          sdkmanager --list 2>/dev/null | grep -oE 'platforms;android-37[0-9.]*' | sort -Vu | tee /tmp/p37 || true
+          PLAT=$(sort -Vu /tmp/p37 | head -1)
+          if [ -z "$PLAT" ]; then
+            echo "::error::No platforms;android-37* package on this runner's SDK repository."
+            sdkmanager --list 2>/dev/null | grep -E 'platforms;android-3[0-9]' | sort -Vu
+            exit 1
+          fi
+          echo "Installing $PLAT"
+          sdkmanager "$PLAT" "ndk;26.1.10909125" "cmake;3.22.1"
 
       - name: Drop the Windows-only truststore override (TLS works on Linux without it)
         run: sed -i '/Windows-ROOT/d' gradle.properties
