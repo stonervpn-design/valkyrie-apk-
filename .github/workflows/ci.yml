@@ -66,7 +66,9 @@ jobs:
       - name: Unit tests
         env:
           VALKYRIE_BUILD_PYTHON: python3
-        run: ./gradlew :app:testDebugUnitTest --console=plain --stacktrace
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest --console=plain --stacktrace
 
       - name: Upload test report
         if: always()
