@@ -214,6 +214,16 @@ private fun KeyboardPanel(enabled: Boolean, fle: FlipperBle) {
                 kb.resync(); typed = ""
             }
         }
+        // OCR: read the text currently shown in the Flipper's on-screen input field, straight off the
+        // mirror framebuffer (pixel-exact glyph match against FontSecondary). Read-only — it does not
+        // drive keystrokes, so it can never desync the cursor.
+        var ocr by remember { mutableStateOf("") }
+        KbChip("⌕  Read field text from screen", enabled, Modifier.fillMaxWidth()) {
+            val t = ScreenState.frame?.let { FlipperOcr.read(it) }.orEmpty()
+            ocr = if (t.isBlank()) "(no text on the Flipper's input field)" else t
+        }
+        if (ocr.isNotEmpty())
+            Text("screen → $ocr", color = Valkyrie.amber, fontFamily = ValkyrieMono, fontSize = 12.sp)
         Text(
             "Drives the Flipper keyboard key-by-key. If the on-screen cursor drifts, tap Resync (assumes the keyboard was just opened).",
             color = Valkyrie.faint, fontFamily = ValkyrieMono, fontSize = 9.sp, lineHeight = 13.sp,
