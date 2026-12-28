@@ -53,9 +53,9 @@ import kotlinx.coroutines.launch
  * it, then save the trimmed capture to the phone or back to the Flipper. Mirrors the web tool: signed
  * microsecond durations (+ = mark/high, − = space/low), RAW_Data reconstruction.
  */
-private data class SubParsed(val meta: Map<String, String>, val durations: IntArray)
+internal data class SubParsed(val meta: Map<String, String>, val durations: IntArray)
 
-private fun parseSubRaw(text: String): SubParsed {
+internal fun parseSubRaw(text: String): SubParsed {
     val meta = LinkedHashMap<String, String>()
     val durs = ArrayList<Int>()
     for (raw in text.split("\n")) {
@@ -71,14 +71,39 @@ private fun parseSubRaw(text: String): SubParsed {
     return SubParsed(meta, durs.toIntArray())
 }
 
-private fun buildSubText(meta: Map<String, String>, durations: IntArray): String = listOf(
-    "Filetype: Flipper SubGhz RAW File",
-    "Version: 1",
-    "Frequency: " + (meta["Frequency"] ?: "433920000"),
-    "Preset: " + (meta["Preset"] ?: "FuriHalSubGhzPresetOok650Async"),
-    "Protocol: RAW",
-    "RAW_Data: " + durations.joinToString(" "),
-).joinToString("\n") + "\n"
+internal fun buildSubText(meta: Map<String, String>, durations: IntArray): String {
+    val preset = meta["Preset"] ?: "FuriHalSubGhzPresetOok650Async"
+    val lines = ArrayList<String>()
+    lines += "Filetype: Flipper SubGhz RAW File"
+    lines += "Version: 1"
+    lines += "Frequency: " + (meta["Frequency"] ?: "433920000")
+    lines += "Preset: $preset"
+    // A custom preset carries its CC1101 register blob in Custom_preset_data; dropping it would
+    // make the trimmed capture replay on the default modulation. Preserve it verbatim when present.
+    if (preset.contains("Custom", ignoreCase = true)) meta["Custom_preset_data"]?.let { lines += "Custom_preset_data: $it" }
+    lines += "Protocol: RAW"
+    lines += "RAW_Data: " + durations.joinToString(" ")
+    return lines.joinToString("\n") + "\n"
+}
+
+/** Map a drag selection — [selStart]/[selEnd] as fractions 0..1 across the drawn waveform, which
+ *  renders the duration-weighted visible span — onto [vis] and return the pulse sub-range it covers,
+ *  or null if the span collapses to nothing. Pure (no UI state) so it can be unit-tested. */
+internal fun subTrimRange(vis: IntArray, selStart: Float, selEnd: Float): IntArray? {
+    if (vis.isEmpty()) return null
+    val s = minOf(selStart, selEnd); val e = maxOf(selStart, selEnd)
+    val total = vis.sumOf { kotlin.math.abs(it).toLong() }.coerceAtLeast(1)
+    var acc = 0L; var startIdx = 0; var endIdx = vis.size; var startSet = false
+    for (i in vis.indices) {
+        val fracStart = acc.toFloat() / total
+        acc += kotlin.math.abs(vis[i]).toLong()
+        val fracEnd = acc.toFloat() / total
+        if (!startSet && fracEnd > s) { startIdx = i; startSet = true }
+        if (fracStart < e) endIdx = i + 1
+    }
+    if (endIdx <= startIdx) return null
+    return vis.copyOfRange(startIdx, endIdx)
+}
 
 @Composable
 fun SubGhzViewerScreen(fle: FlipperBle, onClose: () -> Unit) {
@@ -154,20 +179,9 @@ fun SubGhzViewerScreen(fle: FlipperBle, onClose: () -> Unit) {
     fun setTrimFromSelection() {
         val a = selA; val b = selB
         if (a == null || b == null || durations.isEmpty()) return
-        val s = minOf(a, b); val e = maxOf(a, b)
-        val vis = visible()
-        if (vis.isEmpty()) return
-        val total = vis.sumOf { kotlin.math.abs(it).toLong() }.coerceAtLeast(1)
-        var acc = 0L; var startIdx = 0; var endIdx = vis.size; var startSet = false
-        for (i in vis.indices) {
-            val fracStart = acc.toFloat() / total
-            acc += kotlin.math.abs(vis[i]).toLong()
-            val fracEnd = acc.toFloat() / total
-            if (!startSet && fracEnd > s) { startIdx = i; startSet = true }  // first pulse whose span crosses the start
-            if (fracStart < e) endIdx = i + 1                                 // last pulse that begins before the end
-        }
-        if (endIdx <= startIdx) { selA = null; selB = null; status = "Selection too small — drag a wider span."; return }
-        durations = vis.copyOfRange(startIdx, endIdx)
+        val sliced = subTrimRange(visible(), a, b)
+        if (sliced == null) { selA = null; selB = null; status = "Selection too small — drag a wider span."; return }
+        durations = sliced
         viewStart = 0; viewEnd = durations.size; selA = null; selB = null
         status = "Trimmed to ${durations.size} pulses — Save to keep it, or Reset to undo."
     }
