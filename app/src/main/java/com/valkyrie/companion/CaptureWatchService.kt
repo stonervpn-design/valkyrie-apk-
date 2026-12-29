@@ -42,17 +42,15 @@ class CaptureWatchService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ONGOING, "Capture watch", NotificationManager.IMPORTANCE_LOW),
-            )
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ALERT, "Sub-GHz captures", NotificationManager.IMPORTANCE_HIGH).apply {
-                    enableVibration(true); description = "Fires on every Sub-GHz capture the Flipper decodes."
-                },
-            )
-        }
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ONGOING, "Capture watch", NotificationManager.IMPORTANCE_LOW),
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ALERT, "Sub-GHz captures", NotificationManager.IMPORTANCE_HIGH).apply {
+                enableVibration(true); description = "Fires on every Sub-GHz capture the Flipper decodes."
+            },
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -80,8 +78,7 @@ class CaptureWatchService : Service() {
     }
 
     private fun ongoing(text: String): Notification {
-        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ONGOING)
-        else @Suppress("DEPRECATION") Notification.Builder(this)
+        val b = Notification.Builder(this, CHANNEL_ONGOING)
         return b.setContentTitle("Listening for captures").setContentText(text)
             .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).setOnlyAlertOnce(true)
             .setContentIntent(contentPi()).build()
@@ -93,9 +90,7 @@ class CaptureWatchService : Service() {
     }
 
     private fun alert(title: String, text: String) {
-        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ALERT)
-        else @Suppress("DEPRECATION") Notification.Builder(this)
-            .also { @Suppress("DEPRECATION") it.setPriority(Notification.PRIORITY_HIGH) }
+        val b = Notification.Builder(this, CHANNEL_ALERT)
         getSystemService(NotificationManager::class.java)?.notify(
             NOTIF_ALERT_BASE + (CaptureWatchState.count and 0x3FF),
             b.setContentTitle(title).setContentText(text)
@@ -124,8 +119,7 @@ class CaptureWatchService : Service() {
     }
 
     private fun stopForegroundCompat() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
-        else @Suppress("DEPRECATION") stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     companion object {
@@ -137,7 +131,7 @@ class CaptureWatchService : Service() {
 
         fun start(ctx: Context) {
             val i = Intent(ctx, CaptureWatchService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
+            ctx.startForegroundService(i)
         }
 
         fun stop(ctx: Context) {

@@ -58,15 +58,13 @@ class SurveillanceWatchService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_ONGOING, "Surveillance watch", NotificationManager.IMPORTANCE_LOW))
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ALERT, "Surveillance alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                    enableVibration(true); description = "Fires when a new watcher or tail is detected."
-                },
-            )
-        }
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL_ONGOING, "Surveillance watch", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ALERT, "Surveillance alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                enableVibration(true); description = "Fires when a new watcher or tail is detected."
+            },
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -140,8 +138,7 @@ class SurveillanceWatchService : Service() {
     }
 
     private fun ongoing(title: String, text: String): Notification {
-        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ONGOING)
-        else @Suppress("DEPRECATION") Notification.Builder(this)
+        val b = Notification.Builder(this, CHANNEL_ONGOING)
         return b.setContentTitle(title).setContentText(text)
             .setSmallIcon(android.R.drawable.ic_menu_view).setOngoing(true).setOnlyAlertOnce(true)
             .setContentIntent(contentPi()).build()
@@ -154,8 +151,7 @@ class SurveillanceWatchService : Service() {
 
     private fun alert(title: String, text: String) {
         SurvWatchState.pushAlert(title)
-        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, CHANNEL_ALERT)
-        else @Suppress("DEPRECATION") Notification.Builder(this).also { @Suppress("DEPRECATION") it.setPriority(Notification.PRIORITY_HIGH) }
+        val b = Notification.Builder(this, CHANNEL_ALERT)
         getSystemService(NotificationManager::class.java)?.notify(
             NOTIF_ALERT_BASE + (alerted.size and 0x3FF),
             b.setContentTitle("⚠ $title").setContentText(text)
@@ -184,8 +180,7 @@ class SurveillanceWatchService : Service() {
     }
 
     private fun stopForegroundCompat() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
-        else @Suppress("DEPRECATION") stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
     companion object {
@@ -197,7 +192,7 @@ class SurveillanceWatchService : Service() {
 
         fun start(ctx: Context) {
             val i = Intent(ctx, SurveillanceWatchService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
+            ctx.startForegroundService(i)
         }
 
         fun stop(ctx: Context) {

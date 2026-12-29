@@ -197,9 +197,7 @@ fun ValkyrieHuntScreen(target: HuntTarget, onClose: () -> Unit) {
             val frac = ((smooth - RSSI_FAR) / (RSSI_NEAR - RSSI_FAR)).coerceIn(0f, 1f)
             if (System.currentTimeMillis() - lastSeenMs < 5000 && frac > 0.02f) {
                 runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                        vib?.vibrate(VibrationEffect.createOneShot(22, (40 + 215 * frac).toInt().coerceIn(1, 255)))
-                    else @Suppress("DEPRECATION") vib?.vibrate(22)
+                    vib?.vibrate(VibrationEffect.createOneShot(22, (40 + 215 * frac).toInt().coerceIn(1, 255)))
                 }
                 delay((1200 - 1120 * frac).toLong().coerceAtLeast(70))
             } else delay(400)

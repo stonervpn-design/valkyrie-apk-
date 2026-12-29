@@ -92,9 +92,7 @@ fun MagFinderScreen(onClose: () -> Unit) {
             val f = ((field - baseline) / 60f).coerceIn(0f, 1f)
             if (f > 0.08f) {
                 runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                        vib?.vibrate(android.os.VibrationEffect.createOneShot(20, (40 + 200 * f).toInt().coerceIn(1, 255)))
-                    else @Suppress("DEPRECATION") vib?.vibrate(20)
+                    vib?.vibrate(android.os.VibrationEffect.createOneShot(20, (40 + 200 * f).toInt().coerceIn(1, 255)))
                 }
                 kotlinx.coroutines.delay((900 - 820 * f).toLong().coerceAtLeast(70))
             } else kotlinx.coroutines.delay(300)
