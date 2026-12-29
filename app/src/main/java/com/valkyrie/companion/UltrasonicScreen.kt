@@ -74,12 +74,12 @@ fun UltrasonicScreen(onClose: () -> Unit) {
                 try {
                     @Suppress("MissingPermission")
                     rec = AudioRecord(MediaRecorder.AudioSource.MIC, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, n * 2))
-                    rec?.startRecording()
+                    rec.startRecording()
                     val buf = ShortArray(n)
                     val re = FloatArray(n); val im = FloatArray(n)
                     while (alive) {
                         var off = 0
-                        while (off < n && alive) { val r = rec?.read(buf, off, n - off) ?: -1; if (r <= 0) break; off += r }
+                        while (off < n && alive) { val r = rec.read(buf, off, n - off); if (r <= 0) break; off += r }
                         if (off < n) continue
                         for (i in 0 until n) { re[i] = buf[i] / 32768f * hann(i, n); im[i] = 0f }
                         fft(re, im)

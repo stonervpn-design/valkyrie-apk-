@@ -90,7 +90,7 @@ fun FobScreen(item: DecodeFeed.Item, onBack: () -> Unit) {
                 return@launch
             }
             val res = withContext(Dispatchers.Default) {
-                ArkeEngine.forge(f.make, f.serialHex ?: "0", counter, code)
+                ArkeEngine.forge(f.make, f.serialHex, counter, code)
             }
             when (res) {
                 is ForgeResult.Raw -> {

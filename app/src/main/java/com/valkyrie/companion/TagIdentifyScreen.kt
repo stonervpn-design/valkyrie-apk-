@@ -147,7 +147,7 @@ private fun parseTag(tag: Tag): TagRead {
                 records.add(decoded)
                 if (decoded.contains("found.apple.com", ignoreCase = true)) {
                     airtagUrl = decoded.substringAfter(": ", decoded)
-                    airtagParams = parseAirtagUrl(airtagUrl!!)
+                    airtagParams = parseAirtagUrl(airtagUrl)
                 }
             }
         }
