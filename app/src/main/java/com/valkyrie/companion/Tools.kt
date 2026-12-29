@@ -23,7 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.GridView
@@ -56,7 +56,7 @@ import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.BluetoothSearching
+import androidx.compose.material.icons.automirrored.outlined.BluetoothSearching
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Dns
@@ -143,7 +143,7 @@ internal val tools = listOf(
     Tool("survsweep", "Counter-Surveillance", "who's watching you", Icons.Outlined.Radar),
     Tool("tetra", "TETRA Watch", "emergency-services RF", Icons.Outlined.Campaign),
     Tool("eviltwin", "Evil-Twin Watch", "rogue AP detector", Icons.Outlined.Shield),
-    Tool("bletrack", "BLE Tracker Watch", "spot a follower", Icons.Outlined.BluetoothSearching),
+    Tool("bletrack", "BLE Tracker Watch", "spot a follower", Icons.AutoMirrored.Outlined.BluetoothSearching),
     Tool("metaglasses", "Meta Glasses Hunt", "find camera glasses", Icons.Outlined.Visibility),
     Tool("magfind", "Magnetic Finder", "metal / magnet detector", Icons.Outlined.Sensors),
     Tool("ultrasonic", "Ultrasonic Watch", "cross-device tracking tones", Icons.Outlined.GraphicEq),
@@ -158,7 +158,7 @@ internal val tools = listOf(
     Tool("report", "Report", "assessment → share", Icons.Outlined.Description),
     Tool("services", "Services", "mDNS + SSDP discovery", Icons.Outlined.Cast),
     Tool("nettools", "Network Toolkit", "ping · DNS · ports · WoL", Icons.Outlined.NetworkCheck),
-    Tool("beacon", "Beacon Decoder", "iBeacon · Eddystone", Icons.Outlined.BluetoothSearching),
+    Tool("beacon", "Beacon Decoder", "iBeacon · Eddystone", Icons.AutoMirrored.Outlined.BluetoothSearching),
     Tool("wifianalyze", "WiFi Analyzer", "channels · signal · security", Icons.Outlined.Wifi),
     Tool("gps", "GPS Tools", "location · fix · share", Icons.Outlined.Map),
     Tool("bleadv", "BLE Advertiser", "broadcast a beacon", Icons.Outlined.Campaign),
@@ -854,7 +854,7 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.ArrowBack, "Back", tint = Valkyrie.fg, modifier = Modifier.size(22.dp).clickable { fle.incoming = null; onClose() })
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Valkyrie.fg, modifier = Modifier.size(22.dp).clickable { fle.incoming = null; onClose() })
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Hitag2 Recover", color = Valkyrie.fg, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

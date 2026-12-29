@@ -22,13 +22,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
@@ -213,7 +213,7 @@ fun FileManagerScreen(onClose: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBox(Icons.Filled.ArrowBack) { onClose() }
+            IconBox(Icons.AutoMirrored.Filled.ArrowBack) { onClose() }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("Files", color = Valkyrie.fg, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -269,7 +269,7 @@ fun FileManagerScreen(onClose: () -> Unit) {
                         selectMode && !e.isDir && isSel -> Icons.Filled.CheckBox
                         selectMode && !e.isDir -> Icons.Filled.CheckBoxOutlineBlank
                         e.isDir -> Icons.Filled.Folder
-                        else -> Icons.Filled.InsertDriveFile
+                        else -> Icons.AutoMirrored.Filled.InsertDriveFile
                     }
                     Icon(icon, null,
                         tint = if (isSel) Valkyrie.live else if (e.isDir) Valkyrie.amber else Valkyrie.muted, modifier = Modifier.size(16.dp))

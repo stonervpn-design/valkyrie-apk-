@@ -23,7 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -88,7 +88,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.ArrowBack, "Back", tint = Valkyrie.fg,
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Valkyrie.fg,
                 modifier = Modifier.size(22.dp).clickable { if (view == CV.MENU) onClose() else view = CV.MENU })
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

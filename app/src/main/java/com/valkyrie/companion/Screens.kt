@@ -22,13 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -525,7 +525,7 @@ fun SdBrowserScreen(onClose: () -> Unit) {
             Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(Valkyrie.surface)
                 .border(1.dp, Valkyrie.line, RoundedCornerShape(9.dp)).clickable { goUp() },
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.ArrowBack, "Up", tint = Valkyrie.fg, modifier = Modifier.size(17.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Up", tint = Valkyrie.fg, modifier = Modifier.size(17.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -553,7 +553,7 @@ fun SdBrowserScreen(onClose: () -> Unit) {
                             Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
                                 .background(Valkyrie.surface2).border(1.dp, Valkyrie.line2, RoundedCornerShape(9.dp)),
                                 contentAlignment = Alignment.Center) {
-                                Icon(if (e.isDir) Icons.Outlined.Folder else Icons.Outlined.InsertDriveFile, null,
+                                Icon(if (e.isDir) Icons.Outlined.Folder else Icons.AutoMirrored.Outlined.InsertDriveFile, null,
                                     tint = if (e.isDir) Valkyrie.amber else Valkyrie.muted, modifier = Modifier.size(17.dp))
                             }
                             Spacer(Modifier.width(12.dp))

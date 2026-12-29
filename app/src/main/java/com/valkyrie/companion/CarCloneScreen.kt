@@ -22,7 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -70,7 +70,7 @@ fun CarCloneScreen(onClose: () -> Unit) {
             Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Valkyrie.surface)
                 .border(1.dp, Valkyrie.line, RoundedCornerShape(10.dp)).clickable { onClose() },
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.ArrowBack, "back", tint = Valkyrie.fg, modifier = Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, "back", tint = Valkyrie.fg, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column {

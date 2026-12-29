@@ -27,12 +27,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -107,7 +107,7 @@ fun RemoteScreen(fle: FlipperBle, onClose: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.ArrowBack, "Back", tint = Valkyrie.fg,
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Valkyrie.fg,
                 modifier = Modifier.size(22.dp).clickable { onClose() })
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -255,10 +255,10 @@ private fun ControlPad(enabled: Boolean, fle: FlipperBle) {
             DirButton(Icons.Filled.KeyboardArrowUp, enabled) { fle.sendInputTap(Proto.KEY_UP) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                DirButton(Icons.Filled.KeyboardArrowLeft, enabled) { fle.sendInputTap(Proto.KEY_LEFT) }
+                DirButton(Icons.AutoMirrored.Filled.KeyboardArrowLeft, enabled) { fle.sendInputTap(Proto.KEY_LEFT) }
                 OkButton(enabled, onTap = { fle.sendInputTap(Proto.KEY_OK) },
                     onLong = { fle.sendInputLong(Proto.KEY_OK) })
-                DirButton(Icons.Filled.KeyboardArrowRight, enabled) { fle.sendInputTap(Proto.KEY_RIGHT) }
+                DirButton(Icons.AutoMirrored.Filled.KeyboardArrowRight, enabled) { fle.sendInputTap(Proto.KEY_RIGHT) }
             }
             DirButton(Icons.Filled.KeyboardArrowDown, enabled) { fle.sendInputTap(Proto.KEY_DOWN) }
         }
@@ -280,7 +280,7 @@ private fun ControlPad(enabled: Boolean, fle: FlipperBle) {
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Undo, "Back",
+                Icon(Icons.AutoMirrored.Filled.Undo, "Back",
                     tint = if (enabled) Valkyrie.fg else Valkyrie.faint, modifier = Modifier.size(26.dp))
             }
             Text("BACK", color = Valkyrie.muted, fontFamily = ValkyrieMono, fontSize = 9.sp, letterSpacing = 1.sp)
