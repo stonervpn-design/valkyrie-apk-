@@ -1,4 +1,6 @@
 #include "hitag2_seed.h"
+#include <pthread.h>
+#include <unistd.h>
 
 // ---------------------------------------------------------------------------
 // [HITAG2_SEED] Classic byte-array Hitag2 cipher + 4-byte SEED model.
@@ -361,6 +363,63 @@ static bool hitag2_seed_bf_hop_matches(
            (iv_work[2] == hop_target[2]) && (iv_work[3] == hop_target[3]);
 }
 
+// ---- Parallel candidate sweep ---------------------------------------------
+// The 2^18 candidate space is split across all online cores via a shared
+// atomic cursor (work-stealing in fixed chunks), with an atomic early-exit so
+// the first thread to match stops the rest. The PER-CANDIDATE check is the
+// unchanged byte-array cipher (hitag2_seed_bf_hop_matches), so behaviour is
+// bit-identical to the old serial loop; only the wall-clock drops by ~Ncores.
+// Replaces the verbatim single-core Flipper-M4 port that left 7 of 8 phone
+// cores idle.
+#define HITAG2_SEED_MAX_THREADS 16
+#define HITAG2_SEED_CHUNK 4096U /* candidates claimed per cursor grab */
+
+typedef struct {
+    const uint8_t* serial_be;  /* shared, read-only */
+    const uint8_t* perm;       /* shared, read-only */
+    const uint8_t* hop_target; /* shared, read-only */
+    uint8_t iv0, fp;
+    volatile uint32_t* cursor;  /* next candidate base to claim */
+    volatile int* found;        /* shared stop flag */
+    volatile int* cancel;       /* set by coordinator on progress-cancel */
+    volatile uint32_t* scanned; /* running candidate count (progress) */
+    uint8_t* iv_out;            /* written once, under the found CAS */
+} Hitag2SeedWorker;
+
+static void* hitag2_seed_worker(void* arg) {
+    Hitag2SeedWorker* w = arg;
+    for(;;) {
+        if(__atomic_load_n(w->found, __ATOMIC_RELAXED) ||
+           (w->cancel && __atomic_load_n(w->cancel, __ATOMIC_RELAXED)))
+            break;
+        uint32_t base = __atomic_fetch_add(w->cursor, HITAG2_SEED_CHUNK, __ATOMIC_RELAXED);
+        if(base >= HITAG2_SEED_BF_CANDIDATES) break;
+        uint32_t end = base + HITAG2_SEED_CHUNK;
+        if(end > HITAG2_SEED_BF_CANDIDATES) end = HITAG2_SEED_BF_CANDIDATES;
+        for(uint32_t cand = base; cand < end; cand++) {
+            uint8_t iv[4];
+            iv[0] = w->iv0;
+            iv[1] = (uint8_t)(w->fp | ((cand & 3U) << 6U));
+            iv[2] = (uint8_t)(cand >> 2U);
+            iv[3] = (uint8_t)(cand >> 10U);
+            if(hitag2_seed_bf_hop_matches(w->serial_be, w->perm, iv, w->hop_target)) {
+                int expected = 0; /* first finder wins */
+                if(__atomic_compare_exchange_n(
+                       w->found, &expected, 1, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
+                    w->iv_out[0] = iv[0];
+                    w->iv_out[1] = iv[1];
+                    w->iv_out[2] = iv[2];
+                    w->iv_out[3] = iv[3];
+                }
+                __atomic_add_fetch(w->scanned, (cand - base) + 1U, __ATOMIC_RELAXED);
+                return NULL;
+            }
+        }
+        __atomic_add_fetch(w->scanned, end - base, __ATOMIC_RELAXED);
+    }
+    return NULL;
+}
+
 bool hitag2_seed_recover_ex(
     const uint8_t frame[11],
     uint8_t iv_out[4],
@@ -373,31 +432,61 @@ bool hitag2_seed_recover_ex(
     uint8_t fp = 0;
     hitag2_seed_bf_prepare(frame, serial_be, perm, hop_target, &iv0, &fp);
 
-    uint8_t iv[4];
-    for(uint32_t cand = 0; cand < HITAG2_SEED_BF_CANDIDATES; cand++) {
-        // Cooperative yield/progress/cancel (mirrors PSA's brute force): every
-        // HITAG2_SEED_BF_YIELD_STEP candidates give the callback a chance to
-        // yield the CPU and cancel. Without this the ~262k-iteration tight loop
-        // starves the GUI/idle/watchdog on the single-core M4 and the device
-        // appears frozen.
-        if(progress_cb && (cand & (HITAG2_SEED_BF_YIELD_STEP - 1U)) == 0U) {
-            uint8_t pct = (uint8_t)(((uint64_t)cand * 100U) / HITAG2_SEED_BF_CANDIDATES);
-            if(!progress_cb(pct, cand, progress_ctx)) {
-                return false;
-            }
-        }
+    int nthreads = (int)sysconf(_SC_NPROCESSORS_ONLN);
+    if(nthreads < 1) nthreads = 1;
+    if(nthreads > HITAG2_SEED_MAX_THREADS) nthreads = HITAG2_SEED_MAX_THREADS;
 
-        iv[0] = iv0;
-        iv[1] = (uint8_t)(fp | ((cand & 3U) << 6U));
-        iv[2] = (uint8_t)(cand >> 2U);
-        iv[3] = (uint8_t)(cand >> 10U);
-        if(hitag2_seed_bf_hop_matches(serial_be, perm, iv, hop_target)) {
-            iv_out[0] = iv[0];
-            iv_out[1] = iv[1];
-            iv_out[2] = iv[2];
-            iv_out[3] = iv[3];
-            return true;
+    volatile uint32_t cursor = 0;
+    volatile int found = 0;
+    volatile int cancel = 0;
+    volatile uint32_t scanned = 0;
+    uint8_t iv_res[4] = {0, 0, 0, 0};
+
+    pthread_t th[HITAG2_SEED_MAX_THREADS];
+    Hitag2SeedWorker wk[HITAG2_SEED_MAX_THREADS];
+    int started = 0;
+    for(int i = 0; i < nthreads; i++) {
+        wk[i].serial_be = serial_be;
+        wk[i].perm = perm;
+        wk[i].hop_target = hop_target;
+        wk[i].iv0 = iv0;
+        wk[i].fp = fp;
+        wk[i].cursor = &cursor;
+        wk[i].found = &found;
+        wk[i].cancel = &cancel;
+        wk[i].scanned = &scanned;
+        wk[i].iv_out = iv_res;
+        if(pthread_create(&th[i], NULL, hitag2_seed_worker, &wk[i]) == 0)
+            started++;
+        else
+            break;
+    }
+    if(started == 0) {
+        /* thread spawn failed entirely: run one worker inline so recovery still works */
+        hitag2_seed_worker(&wk[0]);
+    } else if(progress_cb) {
+        /* Coordinator polls shared progress and relays cancel, so the byte-array
+         * workers never touch the (JNI-bound) callback themselves. */
+        for(;;) {
+            if(__atomic_load_n(&found, __ATOMIC_RELAXED)) break;
+            uint32_t sc = __atomic_load_n(&scanned, __ATOMIC_RELAXED);
+            if(sc >= HITAG2_SEED_BF_CANDIDATES) break;
+            uint8_t pct = (uint8_t)(((uint64_t)sc * 100U) / HITAG2_SEED_BF_CANDIDATES);
+            if(!progress_cb(pct, sc, progress_ctx)) {
+                __atomic_store_n(&cancel, 1, __ATOMIC_RELAXED);
+                break;
+            }
+            usleep(2000); /* 2 ms poll cadence; cheap vs the sweep */
         }
+    }
+    for(int i = 0; i < started; i++) pthread_join(th[i], NULL);
+
+    if(__atomic_load_n(&found, __ATOMIC_RELAXED)) {
+        iv_out[0] = iv_res[0];
+        iv_out[1] = iv_res[1];
+        iv_out[2] = iv_res[2];
+        iv_out[3] = iv_res[3];
+        return true;
     }
     return false;
 }
