@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.22.1)
 project(valkyriesolver C CXX)
 
 # Fiat/Hitag2: dictionary (fiat_dict) + real hitag2hell bitslice (h2bitslice) full search (fiat_full).
-# The old fiat_recover.c guess-and-determine search was buggy and is no longer built.
+# (The old buggy fiat_recover.c guess-and-determine search was removed.)
 set(VALK_SRCS native_solver.c fiat_dict.c fiat_full.c h2bitslice.c hitag2_seed.c psa_seed.c wpa_pbkdf2.c
     car_jni.c dst40.c dst80.c aut64.c iclass.c jlr.c)
 # ARMv8 hardware crypto paths (SHA1 for WPA, AES for the JLR sweep): only on arm64, compiled with
