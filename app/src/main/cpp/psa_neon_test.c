@@ -44,5 +44,34 @@ int main(int argc, char** argv) {
     }
     printf("[PSA BF2 x4 differential] %d groups (%d lanes), %d mismatches -> %s\n",
            N, N * 4, fails, fails ? "FAIL" : "PASS");
-    return fails ? 1 : 0;
+
+    /* BF1: derive four 128-bit keys via the schedule, then decrypt; the 4-wide
+     * result must equal scalar (tea_enc_s x2 -> psa_tea_dec) per lane. */
+    PsaSched sched;
+    tea_build(BF1K, &sched);
+    int fails1 = 0;
+    for(int i = 0; i < N; i++) {
+        uint32_t w0 = xr(), w1 = xr();
+        uint32_t c[4] = {xr(), xr(), xr(), xr()};
+        uint32_t d0[4], d1[4];
+        psa_bf1_decrypt_x4(w0, w1, c, &sched, d0, d1);
+        for(int j = 0; j < 4; j++) {
+            uint32_t wk2 = BF1_U4, wk3 = c[j];
+            tea_enc_s(&wk2, &wk3, &sched);
+            uint32_t wk0 = (c[j] << 8) | 0x0E, wk1 = BF1_U5;
+            tea_enc_s(&wk0, &wk1, &sched);
+            uint32_t key[4] = {wk0, wk1, wk2, wk3};
+            uint32_t a = w0, b = w1;
+            psa_tea_dec(&a, &b, key);
+            if(a != d0[j] || b != d1[j]) {
+                if(fails1 < 5)
+                    printf("  BF1 MISMATCH i=%d lane=%d c=%08X: x4=(%08X,%08X) ref=(%08X,%08X)\n",
+                           i, j, c[j], d0[j], d1[j], a, b);
+                fails1++;
+            }
+        }
+    }
+    printf("[PSA BF1 x4 differential] %d groups (%d lanes), %d mismatches -> %s\n",
+           N, N * 4, fails1, fails1 ? "FAIL" : "PASS");
+    return (fails || fails1) ? 1 : 0;
 }
