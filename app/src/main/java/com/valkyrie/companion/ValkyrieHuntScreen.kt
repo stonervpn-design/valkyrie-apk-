@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,11 +92,11 @@ fun ValkyrieHuntScreen(target: HuntTarget, onClose: () -> Unit) {
     val isC5 = target.source.startsWith("C5") && !isMetaBffb // BFFB-sourced Wi-Fi AP — hunt via the board
     val bleMar = remember { MarauderBleLink() }
     var rssi by remember { mutableIntStateOf(-127) }        // latest
-    var smooth by remember { mutableStateOf(-127f) }     // EWMA for the bar + geiger
+    var smooth by remember { mutableFloatStateOf(-127f) }     // EWMA for the bar + geiger
     var peak by remember { mutableIntStateOf(-127) }
     var lastSeenMs by remember { mutableLongStateOf(0L) }
     var hint by remember { mutableStateOf("—") }         // warmer / colder
-    var prevSmooth by remember { mutableStateOf(-127f) }
+    var prevSmooth by remember { mutableFloatStateOf(-127f) }
     var status by remember { mutableStateOf(if (isRf && !FlipperRf.connected) "Link the Flipper to hunt RF." else "Hunting…") }
     var haptics by remember { mutableStateOf(true) }
 
