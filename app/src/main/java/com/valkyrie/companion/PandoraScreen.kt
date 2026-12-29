@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -62,7 +63,7 @@ private fun ByteArray.hex() = joinToString(" ") { "%02X".format(it) }
 fun PandoraScreen(onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var model by remember { mutableStateOf(0) }            // 0=D-605, 1=MAX
+    var model by remember { mutableIntStateOf(0) }            // 0=D-605, 1=MAX
     var capture by remember { mutableStateOf("") }
     var serial by remember { mutableStateOf("7DFC0969") }
     var counter by remember { mutableStateOf("1") }
@@ -70,7 +71,7 @@ fun PandoraScreen(onClose: () -> Unit) {
     var onair by remember { mutableStateOf("") }
     var subPath by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var dev by remember { mutableStateOf(-1) }   // -1 = save .sub; 0/1/2 = Flipper int/ext/auto
+    var dev by remember { mutableIntStateOf(-1) }   // -1 = save .sub; 0/1/2 = Flipper int/ext/auto
     var crackMsg by remember { mutableStateOf("") }
 
     // 0=D-605 (ARM), 1=MAX (ARM), 2=DXL-5000 (PIC). ARM supports decode/forge/TX;

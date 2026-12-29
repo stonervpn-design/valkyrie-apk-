@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
@@ -73,7 +73,7 @@ fun EmberView(form: String, pose: String, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val anim = remember(form, pose) { EmberSprite.load(ctx, "ember/$form/$pose.efa") }
     if (anim == null) return
-    var frame by remember(anim) { mutableStateOf(0) }
+    var frame by remember(anim) { mutableIntStateOf(0) }
     LaunchedEffect(anim) {
         while (true) { delay(anim.frameMs.toLong()); frame = (frame + 1) % anim.frames.size }
     }

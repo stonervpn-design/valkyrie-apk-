@@ -100,9 +100,7 @@ class ChameleonBle(private val app: Context) {
 
     private fun connectTo(dev: BluetoothDevice, name: String) {
         conn = Conn.CONNECTING; deviceName = name
-        gatt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
-            dev.connectGatt(app, false, gattCb, BluetoothDevice.TRANSPORT_LE)
-        else dev.connectGatt(app, false, gattCb)
+        gatt = dev.connectGatt(app, false, gattCb, BluetoothDevice.TRANSPORT_LE)
     }
 
     private val gattCb = object : BluetoothGattCallback() {

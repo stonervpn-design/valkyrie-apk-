@@ -110,9 +110,7 @@ class BleGattClient(private val app: Context) {
         conn = Conn.CONNECTING; connectedAddr = address
         connectedName = try { dev.name } catch (_: Throwable) { null } ?: devices.firstOrNull { it.address == address }?.name
         status = "Connecting…"
-        gatt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
-            dev.connectGatt(app, false, gattCb, BluetoothDevice.TRANSPORT_LE)
-        else dev.connectGatt(app, false, gattCb)
+        gatt = dev.connectGatt(app, false, gattCb, BluetoothDevice.TRANSPORT_LE)
     }
 
     fun disconnect() {

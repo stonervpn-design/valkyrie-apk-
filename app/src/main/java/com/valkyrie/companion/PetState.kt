@@ -2,7 +2,7 @@ package com.valkyrie.companion
 
 import android.content.Context
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 
 /**
@@ -17,7 +17,7 @@ object PetState {
     private const val K_PWND = "pwnd"
 
     /** Real captured-handshake tally (−1 until first loaded from prefs). */
-    var pwnd by mutableStateOf(-1); private set
+    var pwnd by mutableIntStateOf(-1); private set
 
     val forms = arrayOf("kit", "valkyrie", "blaze", "shadow")
     val formTitles = arrayOf("Kit", "Valkyrie", "Blaze", "Glitch")

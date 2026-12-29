@@ -26,6 +26,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,11 +60,11 @@ fun TetraWatchScreen(onClose: () -> Unit) {
 
     var running by remember { mutableStateOf(false) }
     var detected by remember { mutableStateOf(false) }
-    var peak by remember { mutableStateOf(-127) }
-    var peakHz by remember { mutableStateOf(0) }
-    var lastHitMs by remember { mutableStateOf(0L) }
+    var peak by remember { mutableIntStateOf(-127) }
+    var peakHz by remember { mutableIntStateOf(0) }
+    var lastHitMs by remember { mutableLongStateOf(0L) }
     var hitLoc by remember { mutableStateOf<String?>(null) }
-    var passes by remember { mutableStateOf(0) }
+    var passes by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf("idle") }
     var radio by remember { mutableStateOf("") }
     val history = remember { androidx.compose.runtime.mutableStateListOf<Int>() }

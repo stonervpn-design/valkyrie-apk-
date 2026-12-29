@@ -11,7 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,7 +32,7 @@ fun DeckReportScreen(onClose: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { FindingsStore(ctx) }
     val targets = remember { TargetStore(ctx) }
-    var tick by remember { mutableStateOf(0) }
+    var tick by remember { mutableIntStateOf(0) }
     val findings = remember(tick) { store.all() }
     val markdown = remember(tick) {
         EngagementReport.buildFromFindings(

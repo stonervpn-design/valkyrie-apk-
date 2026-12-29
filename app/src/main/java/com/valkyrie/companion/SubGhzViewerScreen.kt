@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -120,8 +121,8 @@ fun SubGhzViewerScreen(fle: FlipperBle, onClose: () -> Unit) {
     var original by remember { mutableStateOf(IntArray(0)) }   // the capture as loaded, for Reset to restore after a trim
     var sourceName by remember { mutableStateOf("") }
     var saveNameFor by remember { mutableStateOf<String?>(null) }   // "phone" | "flipper" when the name-before-save dialog is open (#265)
-    var viewStart by remember { mutableStateOf(0) }
-    var viewEnd by remember { mutableStateOf(0) }
+    var viewStart by remember { mutableIntStateOf(0) }
+    var viewEnd by remember { mutableIntStateOf(0) }
     // drag selection, as fractions (0..1) of the canvas width
     var selA by remember { mutableStateOf<Float?>(null) }
     var selB by remember { mutableStateOf<Float?>(null) }

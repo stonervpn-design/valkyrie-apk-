@@ -22,6 +22,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -56,7 +58,7 @@ fun PwnagotchiScreen(onClose: () -> Unit) {
     DisposableEffect(Unit) {
         onDispose { hunt.stop(CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
     }
-    var tick by remember { mutableStateOf(0) }
+    var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(hunt.running) { while (hunt.running) { delay(1000); tick++ } }
 
     val pwnd = PetState.pwnd.coerceAtLeast(0)
@@ -66,9 +68,9 @@ fun PwnagotchiScreen(onClose: () -> Unit) {
     // safe visual preview (NO radio) — cycles scan→stalk→win, then scan→stalk→lose, so both outcomes show
     var preview by remember { mutableStateOf(false) }
     var pvPhase by remember { mutableStateOf(GlitchHunt.Phase.SCANNING) }
-    var pvStrike by remember { mutableStateOf(0L) }
-    var pvLose by remember { mutableStateOf(0L) }
-    var pvTier by remember { mutableStateOf(0) }
+    var pvStrike by remember { mutableLongStateOf(0L) }
+    var pvLose by remember { mutableLongStateOf(0L) }
+    var pvTier by remember { mutableIntStateOf(0) }
     LaunchedEffect(preview) {
         var round = 0
         while (preview) {

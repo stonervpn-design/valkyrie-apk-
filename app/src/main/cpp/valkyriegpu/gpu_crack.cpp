@@ -536,8 +536,10 @@ static bool init_hitag() {
     gh.program = g.CreateProgramWithSource(g.ctx, 1, &HITAG2_KERNEL_SRC, &len, &err);
     if (!gh.program || err != CL_SUCCESS) { LOGE("hitag CreateProgram %d", err); return false; }
     // Optimization ON: the NOUNROLL hints in the kernel stop the compiler from exploding the search
-    // nest, so -O compiles in bounded time AND produces a fast kernel (vs -cl-opt-disable which built
-    // but ran ~20x too slow). If a device's compiler still chokes, this build fails -> CPU fallback.
+    // nest, so -O compiles in bounded time and produces a WORKING kernel (vs -cl-opt-disable which built
+    // but ran ~20x too slow). "Working", not "fast": measured on an Adreno 830 the full scan is still
+    // minutes (slower than the 8-core CPU bitslice) — see GpuHitag2.ENABLED. If a device's compiler
+    // still chokes, this build fails -> CPU fallback.
     // CL2.0: the opencl_unroll_hint attribute (NOUNROLL) requires OpenCL >= 2.0. Falls back to CPU if a
     // device's driver can't build CL2.0.
     err = g.BuildProgram(gh.program, 1, &g.device, "-cl-std=CL2.0", nullptr, nullptr);

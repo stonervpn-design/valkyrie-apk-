@@ -2,6 +2,8 @@ package com.valkyrie.companion
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,25 +24,25 @@ object PsaOffload {
 
     var phase by mutableStateOf(Phase.IDLE)
         private set
-    var tested by mutableStateOf(0L)
+    var tested by mutableLongStateOf(0L)
         private set
-    var kps by mutableStateOf(0L)
+    var kps by mutableLongStateOf(0L)
         private set
-    var w0 by mutableStateOf(0)
+    var w0 by mutableIntStateOf(0)
         private set
-    var w1 by mutableStateOf(0)
+    var w1 by mutableIntStateOf(0)
         private set
-    var counter by mutableStateOf(0)
+    var counter by mutableIntStateOf(0)
         private set
-    var dv0 by mutableStateOf(0)
+    var dv0 by mutableIntStateOf(0)
         private set
-    var dv1 by mutableStateOf(0)
+    var dv1 by mutableIntStateOf(0)
         private set
     /** Total jobs served this session (handy to confirm the Flipper reached us). */
-    var served by mutableStateOf(0)
+    var served by mutableIntStateOf(0)
         private set
     /** Bumped only when a job arrives from the Flipper (not the self-test), so the UI can jump to it. */
-    var requestNonce by mutableStateOf(0)
+    var requestNonce by mutableIntStateOf(0)
         private set
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

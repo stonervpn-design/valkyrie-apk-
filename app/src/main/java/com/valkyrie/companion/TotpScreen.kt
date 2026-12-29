@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,7 +43,7 @@ fun TotpScreen(onClose: () -> Unit) {
     var entries by remember { mutableStateOf(store.all()) }
     var label by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
-    var tick by remember { mutableStateOf(0L) }
+    var tick by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(Unit) { while (true) { tick = System.currentTimeMillis() / 1000; kotlinx.coroutines.delay(1000) } }
     val remaining = (30 - (tick % 30)).toInt()

@@ -30,6 +30,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,8 +85,8 @@ fun SurvSweepScreen(onClose: () -> Unit) {
 
     var learned by remember { mutableStateOf(store.all()) }
     var running by remember { mutableStateOf(false) }
-    var elapsedS by remember { mutableStateOf(0) }
-    var startedMs by remember { mutableStateOf(0L) }
+    var elapsedS by remember { mutableIntStateOf(0) }
+    var startedMs by remember { mutableLongStateOf(0L) }
     var rfDone by remember { mutableStateOf(false) }
     var rfNote by remember { mutableStateOf<String?>(null) }
     var deepRf by remember { mutableStateOf(false) }   // opt-in 433/868 covert bands (noisy — own fobs live there)

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -44,7 +45,7 @@ fun NtagCloneScreen(onClose: () -> Unit) {
 
     var mode by remember { mutableStateOf("read") }   // "read" | "write"
     var dump by remember { mutableStateOf<ByteArray?>(null) }
-    var pageCount by remember { mutableStateOf(0) }
+    var pageCount by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf(if (adapter == null) "No NFC on this phone." else "READ: tap the source tag.") }
 
     DisposableEffect(mode, dump, adapter, activity) {

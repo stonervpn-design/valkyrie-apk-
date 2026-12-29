@@ -28,6 +28,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -88,12 +91,12 @@ fun ValkyrieHuntScreen(target: HuntTarget, onClose: () -> Unit) {
     val isMetaBffb = target.source == "C5·BLE"             // BFFB-sourced Meta glasses — hunt via the board's BLE scan
     val isC5 = target.source.startsWith("C5") && !isMetaBffb // BFFB-sourced Wi-Fi AP — hunt via the board
     val bleMar = remember { MarauderBleLink() }
-    var rssi by remember { mutableStateOf(-127) }        // latest
-    var smooth by remember { mutableStateOf(-127f) }     // EWMA for the bar + geiger
-    var peak by remember { mutableStateOf(-127) }
-    var lastSeenMs by remember { mutableStateOf(0L) }
+    var rssi by remember { mutableIntStateOf(-127) }        // latest
+    var smooth by remember { mutableFloatStateOf(-127f) }     // EWMA for the bar + geiger
+    var peak by remember { mutableIntStateOf(-127) }
+    var lastSeenMs by remember { mutableLongStateOf(0L) }
     var hint by remember { mutableStateOf("—") }         // warmer / colder
-    var prevSmooth by remember { mutableStateOf(-127f) }
+    var prevSmooth by remember { mutableFloatStateOf(-127f) }
     var status by remember { mutableStateOf(if (isRf && !FlipperRf.connected) "Link the Flipper to hunt RF." else "Hunting…") }
     var haptics by remember { mutableStateOf(true) }
 
@@ -195,9 +198,7 @@ fun ValkyrieHuntScreen(target: HuntTarget, onClose: () -> Unit) {
             val frac = ((smooth - RSSI_FAR) / (RSSI_NEAR - RSSI_FAR)).coerceIn(0f, 1f)
             if (System.currentTimeMillis() - lastSeenMs < 5000 && frac > 0.02f) {
                 runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                        vib?.vibrate(VibrationEffect.createOneShot(22, (40 + 215 * frac).toInt().coerceIn(1, 255)))
-                    else @Suppress("DEPRECATION") vib?.vibrate(22)
+                    vib?.vibrate(VibrationEffect.createOneShot(22, (40 + 215 * frac).toInt().coerceIn(1, 255)))
                 }
                 delay((1200 - 1120 * frac).toLong().coerceAtLeast(70))
             } else delay(400)

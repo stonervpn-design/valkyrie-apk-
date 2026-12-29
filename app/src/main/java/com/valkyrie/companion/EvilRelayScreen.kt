@@ -21,6 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -117,7 +118,7 @@ fun EvilRelayScreen(onClose: () -> Unit) {
     var running by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (adapter == null) "No NFC on this phone." else "Idle — set the ESP32 IP and start.") }
     var cardUid by remember { mutableStateOf("—") }
-    var apdus by remember { mutableStateOf(0) }
+    var apdus by remember { mutableIntStateOf(0) }
     val log = remember { mutableStateListOf<String>() }
 
     // Cross-thread control. pendingTag is handed from the NFC callback to the link thread.

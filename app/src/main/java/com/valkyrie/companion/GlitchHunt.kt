@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.wifi.WifiManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -27,19 +29,19 @@ class GlitchHunt(private val appCtx: Context) {
     var phase by mutableStateOf(Phase.OFFLINE); private set
     var status by mutableStateOf("asleep — tap WAKE to hunt"); private set
     var transport by mutableStateOf(""); private set
-    var net by mutableStateOf(0); private set
-    var clients by mutableStateOf(0); private set
-    var pwndSession by mutableStateOf(0); private set
+    var net by mutableIntStateOf(0); private set
+    var clients by mutableIntStateOf(0); private set
+    var pwndSession by mutableIntStateOf(0); private set
     var targetName by mutableStateOf<String?>(null); private set
-    var targetCh by mutableStateOf(0); private set
+    var targetCh by mutableIntStateOf(0); private set
     var enemyKind by mutableStateOf("slime"); private set   // creature skin for the current target
-    var enemyTier by mutableStateOf(1); private set         // 0 weak..2 boss, by how hard the net is to crack
+    var enemyTier by mutableIntStateOf(1); private set         // 0 weak..2 boss, by how hard the net is to crack
     var lastHit by mutableStateOf<String?>(null); private set
-    var strikeMs by mutableStateOf(0L); private set         // when the last handshake was eaten (win burst)
-    var loseMs by mutableStateOf(0L); private set           // when she was beaten back by an uncrackable net
-    var startMs by mutableStateOf(0L); private set
+    var strikeMs by mutableLongStateOf(0L); private set         // when the last handshake was eaten (win burst)
+    var loseMs by mutableLongStateOf(0L); private set           // when she was beaten back by an uncrackable net
+    var startMs by mutableLongStateOf(0L); private set
     var homeSsid by mutableStateOf<String?>(null); private set   // the network WE are on — NEVER a target (both bands)
-    var savedSession by mutableStateOf(0); private set           // .pcap files actually pulled to the phone this run
+    var savedSession by mutableIntStateOf(0); private set           // .pcap files actually pulled to the phone this run
 
     private var link: MarauderLink? = null
     private var job: Job? = null

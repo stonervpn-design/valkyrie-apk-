@@ -22,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -61,8 +63,8 @@ fun FobScreen(item: DecodeFeed.Item, onBack: () -> Unit) {
     val f = item.frame
     var fob by remember { mutableStateOf<FobInfo?>(null) }
     var loadErr by remember { mutableStateOf(false) }
-    var counter by remember { mutableStateOf(fobNextCounter(f.cnt)) }
-    var devIdx by remember { mutableStateOf(FlipperRf.DEV_AUTO) }
+    var counter by remember { mutableLongStateOf(fobNextCounter(f.cnt)) }
+    var devIdx by remember { mutableIntStateOf(FlipperRf.DEV_AUTO) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
 

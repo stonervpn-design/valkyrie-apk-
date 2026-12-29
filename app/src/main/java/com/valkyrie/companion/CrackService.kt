@@ -24,12 +24,10 @@ class CrackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Hitag2 crack", NotificationManager.IMPORTANCE_LOW)
-            )
-        }
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL, "Hitag2 crack", NotificationManager.IMPORTANCE_LOW)
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -213,8 +211,7 @@ class CrackService : Service() {
         "%02X %02X · %02X%02X %02X%02X".format(k[0], k[1], k[2], k[3], k[4], k[5])
 
     private fun notif(title: String, text: String): Notification {
-        val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
+        val b = Notification.Builder(this, CHANNEL)
         return b.setContentTitle(title)
             .setContentText(text)
             .setSmallIcon(android.R.drawable.stat_sys_download)
@@ -229,8 +226,7 @@ class CrackService : Service() {
     }
 
     private fun finishNotif(title: String, text: String) {
-        val n = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
+        val n = Notification.Builder(this, CHANNEL)
         getSystemService(NotificationManager::class.java)?.notify(
             NOTIF_ID,
             n.setContentTitle(title).setContentText(text)
@@ -248,8 +244,7 @@ class CrackService : Service() {
     }
 
     private fun stopForegroundCompat() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_DETACH)
-        else @Suppress("DEPRECATION") stopForeground(false)
+        stopForeground(STOP_FOREGROUND_DETACH)
     }
 
     companion object {
@@ -264,7 +259,7 @@ class CrackService : Service() {
         fun start(ctx: Context, uid: Long, btn: IntArray, ctrl: IntArray, hop: LongArray) {
             val i = Intent(ctx, CrackService::class.java)
                 .putExtra(EX_UID, uid).putExtra(EX_BTN, btn).putExtra(EX_CTRL, ctrl).putExtra(EX_HOP, hop)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(i) else ctx.startService(i)
+            ctx.startForegroundService(i)
         }
 
         fun cancel(ctx: Context) {

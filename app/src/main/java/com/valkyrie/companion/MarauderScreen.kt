@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -100,18 +101,18 @@ fun MarauderScreen(onClose: () -> Unit) {
     val curStaAp = remember { intArrayOf(-1) }                   // AP index currently being parsed in a list -s dump
     val selected = remember { mutableStateMapOf<Int, Boolean>() } // Marauder AP indices toggled on the board
     var autoShip by remember { mutableStateOf(true) } // forward captured handshakes to the cracker
-    var shipped by remember { mutableStateOf(0) }
+    var shipped by remember { mutableIntStateOf(0) }
     var captureBanner by remember { mutableStateOf<String?>(null) } // in-app banner on a capture
     var lastCapture by remember { mutableStateOf("") } // de-dupe: notify only on a NEW capture label
     var capTargetName by remember { mutableStateOf<String?>(null) } // network a capture targets (for the notification)
-    var capTargetRssi by remember { mutableStateOf(0) }
+    var capTargetRssi by remember { mutableIntStateOf(0) }
     var scanJob by remember { mutableStateOf<Job?>(null) }
 
     // auto-harvest: loop capture windows unattended, folding each into a running session tally
     val harvest = remember { HarvestSession() }
     var harvesting by remember { mutableStateOf(false) }
     var harvestJob by remember { mutableStateOf<Job?>(null) }
-    var harvestTick by remember { mutableStateOf(0) } // bumps each window so the readout recomposes
+    var harvestTick by remember { mutableIntStateOf(0) } // bumps each window so the readout recomposes
 
     // evil portal manager
     var portalOpen by remember { mutableStateOf(false) }

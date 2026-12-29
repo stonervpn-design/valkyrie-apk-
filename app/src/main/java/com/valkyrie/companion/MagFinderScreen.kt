@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,9 +58,9 @@ fun MagFinderScreen(onClose: () -> Unit) {
     val sm = remember { ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }
     val sensor = remember { sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) }
 
-    var field by remember { mutableStateOf(0f) }       // current magnitude µT
-    var baseline by remember { mutableStateOf(0f) }     // slow EWMA
-    var peak by remember { mutableStateOf(0f) }
+    var field by remember { mutableFloatStateOf(0f) }       // current magnitude µT
+    var baseline by remember { mutableFloatStateOf(0f) }     // slow EWMA
+    var peak by remember { mutableFloatStateOf(0f) }
 
     DisposableEffect(sensor) {
         val l = object : SensorEventListener {
@@ -91,9 +92,7 @@ fun MagFinderScreen(onClose: () -> Unit) {
             val f = ((field - baseline) / 60f).coerceIn(0f, 1f)
             if (f > 0.08f) {
                 runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                        vib?.vibrate(android.os.VibrationEffect.createOneShot(20, (40 + 200 * f).toInt().coerceIn(1, 255)))
-                    else @Suppress("DEPRECATION") vib?.vibrate(20)
+                    vib?.vibrate(android.os.VibrationEffect.createOneShot(20, (40 + 200 * f).toInt().coerceIn(1, 255)))
                 }
                 kotlinx.coroutines.delay((900 - 820 * f).toLong().coerceAtLeast(70))
             } else kotlinx.coroutines.delay(300)

@@ -60,7 +60,11 @@ static void tea_build(const uint32_t* key, PsaSched* o) {
     }
 }
 
-static void tea_enc_s(uint32_t* v0, uint32_t* v1, const PsaSched* s) {
+/* Scalar schedule-TEA encrypt. Used by the x86/non-ARM BF1 fallback and the
+ * host tests; on ARM the BF1 derivation goes through psa_tea_enc_s_x4, so this
+ * is unused in the arm64 .so — hence maybe_unused. */
+__attribute__((unused)) static void tea_enc_s(
+    uint32_t* v0, uint32_t* v1, const PsaSched* s) {
     uint32_t a = *v0, b = *v1;
     for(int i = 0; i < TEA_ROUNDS; i++) {
         a += (s->s0[i] ^ F(b));
@@ -99,6 +103,102 @@ static uint16_t crc16(const uint8_t* b, int n) {
     for(int i = 0; i < n; i++) c = (c << 8) ^ crc16t[((c >> 8) ^ b[i]) & 0xFF];
     return c;
 }
+
+/* ---- NEON 4-wide BF2 decrypt --------------------------------------------
+ * Decrypt the same ciphertext (w0,w1) under four BF2 keys at once, where
+ * lane j uses key = BF2K ^ c[j]. BF2's key derivation is a plain XOR and the
+ * TEA round schedule (sum, key-word indices) is identical across lanes, so the
+ * four independent seed candidates map cleanly onto uint32x4 lanes. Output is
+ * bit-identical to four scalar psa_tea_dec() calls (proven by the differential
+ * test psa_neon_test.c under qemu-aarch64). Off ARM it IS four scalar calls. */
+#if defined(__ARM_NEON)
+#include <arm_neon.h>
+static inline uint32x4_t psa_F_x4(uint32x4_t x) {
+    /* F(x) = ((x>>5) ^ (x<<4)) + x, lane-wise (wraps mod 2^32, as the scalar). */
+    return vaddq_u32(veorq_u32(vshrq_n_u32(x, 5), vshlq_n_u32(x, 4)), x);
+}
+void psa_bf2_decrypt_x4(
+    uint32_t w0, uint32_t w1, const uint32_t c[4], uint32_t d0[4], uint32_t d1[4]) {
+    const uint32x4_t cv = vld1q_u32(c);
+    uint32x4_t K[4];
+    K[0] = veorq_u32(vdupq_n_u32(BF2K[0]), cv);
+    K[1] = veorq_u32(vdupq_n_u32(BF2K[1]), cv);
+    K[2] = veorq_u32(vdupq_n_u32(BF2K[2]), cv);
+    K[3] = veorq_u32(vdupq_n_u32(BF2K[3]), cv);
+    uint32x4_t a = vdupq_n_u32(w0);
+    uint32x4_t b = vdupq_n_u32(w1);
+    uint32_t sum = TEA_DELTA * TEA_ROUNDS;
+    for(int i = 0; i < TEA_ROUNDS; i++) {
+        uint32x4_t t = vaddq_u32(K[(sum >> 11) & 3], vdupq_n_u32(sum));
+        sum -= TEA_DELTA;
+        b = vsubq_u32(b, veorq_u32(t, psa_F_x4(a)));
+        t = vaddq_u32(K[sum & 3], vdupq_n_u32(sum));
+        a = vsubq_u32(a, veorq_u32(t, psa_F_x4(b)));
+    }
+    vst1q_u32(d0, a);
+    vst1q_u32(d1, b);
+}
+/* tea_enc_s, 4 lanes: the PsaSched words are scalar (lane-identical), only the
+ * data a/b are per-lane. Matches the scalar tea_enc_s() round-for-round. */
+static inline void psa_tea_enc_s_x4(uint32x4_t* v0, uint32x4_t* v1, const PsaSched* s) {
+    uint32x4_t a = *v0, b = *v1;
+    for(int i = 0; i < TEA_ROUNDS; i++) {
+        a = vaddq_u32(a, veorq_u32(vdupq_n_u32(s->s0[i]), psa_F_x4(b)));
+        b = vaddq_u32(b, veorq_u32(vdupq_n_u32(s->s1[i]), psa_F_x4(a)));
+    }
+    *v0 = a;
+    *v1 = b;
+}
+void psa_bf1_decrypt_x4(
+    uint32_t w0, uint32_t w1, const uint32_t c[4], const PsaSched* sched, uint32_t d0[4],
+    uint32_t d1[4]) {
+    const uint32x4_t cv = vld1q_u32(c);
+    /* derive the four 128-bit BF1 keys in parallel (two schedule TEA encrypts) */
+    uint32x4_t wk2 = vdupq_n_u32(BF1_U4), wk3 = cv;
+    psa_tea_enc_s_x4(&wk2, &wk3, sched);
+    uint32x4_t wk0 = vorrq_u32(vshlq_n_u32(cv, 8), vdupq_n_u32(0x0EU));
+    uint32x4_t wk1 = vdupq_n_u32(BF1_U5);
+    psa_tea_enc_s_x4(&wk0, &wk1, sched);
+    const uint32x4_t K[4] = {wk0, wk1, wk2, wk3};
+    uint32x4_t a = vdupq_n_u32(w0), b = vdupq_n_u32(w1);
+    uint32_t sum = TEA_DELTA * TEA_ROUNDS;
+    for(int i = 0; i < TEA_ROUNDS; i++) {
+        uint32x4_t t = vaddq_u32(K[(sum >> 11) & 3], vdupq_n_u32(sum));
+        sum -= TEA_DELTA;
+        b = vsubq_u32(b, veorq_u32(t, psa_F_x4(a)));
+        t = vaddq_u32(K[sum & 3], vdupq_n_u32(sum));
+        a = vsubq_u32(a, veorq_u32(t, psa_F_x4(b)));
+    }
+    vst1q_u32(d0, a);
+    vst1q_u32(d1, b);
+}
+#else
+void psa_bf2_decrypt_x4(
+    uint32_t w0, uint32_t w1, const uint32_t c[4], uint32_t d0[4], uint32_t d1[4]) {
+    for(int j = 0; j < 4; j++) {
+        uint32_t key[4] = {BF2K[0] ^ c[j], BF2K[1] ^ c[j], BF2K[2] ^ c[j], BF2K[3] ^ c[j]};
+        uint32_t a = w0, b = w1;
+        psa_tea_dec(&a, &b, key);
+        d0[j] = a;
+        d1[j] = b;
+    }
+}
+void psa_bf1_decrypt_x4(
+    uint32_t w0, uint32_t w1, const uint32_t c[4], const PsaSched* sched, uint32_t d0[4],
+    uint32_t d1[4]) {
+    for(int j = 0; j < 4; j++) {
+        uint32_t wk2 = BF1_U4, wk3 = c[j];
+        tea_enc_s(&wk2, &wk3, sched);
+        uint32_t wk0 = (c[j] << 8) | 0x0E, wk1 = BF1_U5;
+        tea_enc_s(&wk0, &wk1, sched);
+        uint32_t key[4] = {wk0, wk1, wk2, wk3};
+        uint32_t a = w0, b = w1;
+        psa_tea_dec(&a, &b, key);
+        d0[j] = a;
+        d1[j] = b;
+    }
+}
+#endif
 
 /* ---- priority-ordered, work-stealing full-space search ----
  *
@@ -153,51 +253,74 @@ static void* psa_worker(void* arg) {
         /* a chunk never straddles a window (PSA_CHUNK divides 2^24), so the top byte is fixed */
         uint32_t topbyte = w->order[(uint32_t)(base >> 24)];
         uint32_t off0 = (uint32_t)(base & 0xFFFFFF);
-        for(uint32_t j = 0; j < PSA_CHUNK; j++) {
-            uint32_t c = (topbyte << 24) | (off0 + j);
-            uint32_t key[4];
-            if(w->bf1) {
-                uint32_t wk2 = BF1_U4, wk3 = c;
-                tea_enc_s(&wk2, &wk3, w->sched);
-                uint32_t wk0 = (c << 8) | 0x0E, wk1 = BF1_U5;
-                tea_enc_s(&wk0, &wk1, w->sched);
-                key[0] = wk0; key[1] = wk1; key[2] = wk2; key[3] = wk3;
-            } else {
-                key[0] = BF2K[0] ^ c; key[1] = BF2K[1] ^ c;
-                key[2] = BF2K[2] ^ c; key[3] = BF2K[3] ^ c;
-            }
-            uint32_t d0 = w->w0, d1 = w->w1;
-            psa_tea_dec(&d0, &d1, key);
-            local++;
-            if((c & 0xFFFFFF) == (d0 >> 8)) {
-                int ok;
-                if(w->bf1) {
-                    ok = (teacrc(d0, d1) == (d1 & 0xFF));
-                } else {
-                    uint8_t cb[6] = {(uint8_t)((d0 >> 24) & 0xFF), (uint8_t)((d0 >> 16) & 0xFF),
-                                     (uint8_t)((d0 >> 8) & 0xFF),  (uint8_t)(d0 & 0xFF),
-                                     (uint8_t)((d1 >> 24) & 0xFF), (uint8_t)((d1 >> 16) & 0xFF)};
-                    ok = (crc16(cb, 6) == ((((d1 >> 16) & 0xFF) << 8) | (d1 & 0xFF)));
-                }
-                if(ok) {
+        if(!w->bf1) {
+            /* BF2 NEON 4-wide fast path. PSA_CHUNK (2^20) and off0 (multiple of
+             * 2^20) are both divisible by 4, so a group of 4 never straddles a
+             * window: topbyte is constant across the group. Output is identical
+             * to the scalar path (proven by psa_neon_test.c under qemu). */
+            for(uint32_t j = 0; j < PSA_CHUNK; j += 4) {
+                uint32_t base_c = (topbyte << 24) | (off0 + j);
+                uint32_t cc[4] = {base_c, base_c + 1, base_c + 2, base_c + 3};
+                uint32_t dd0[4], dd1[4];
+                psa_bf2_decrypt_x4(w->w0, w->w1, cc, dd0, dd1);
+                local += 4;
+                for(int l = 0; l < 4; l++) {
+                    if((cc[l] & 0xFFFFFF) != (dd0[l] >> 8)) continue;
+                    uint8_t cb[6] = {
+                        (uint8_t)((dd0[l] >> 24) & 0xFF), (uint8_t)((dd0[l] >> 16) & 0xFF),
+                        (uint8_t)((dd0[l] >> 8) & 0xFF),  (uint8_t)(dd0[l] & 0xFF),
+                        (uint8_t)((dd1[l] >> 24) & 0xFF), (uint8_t)((dd1[l] >> 16) & 0xFF)};
+                    if(crc16(cb, 6) != ((((dd1[l] >> 16) & 0xFF) << 8) | (dd1[l] & 0xFF))) continue;
                     int expected = 0; /* first finder wins */
                     if(__atomic_compare_exchange_n(
                            w->found, &expected, 1, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
-                        w->out->seed = c;
-                        w->out->d0 = d0;
-                        w->out->d1 = d1;
-                        w->out->bf_type = w->bf1 ? 1 : 2;
+                        w->out->seed = cc[l];
+                        w->out->d0 = dd0[l];
+                        w->out->d1 = dd1[l];
+                        w->out->bf_type = 2;
                     }
                     __atomic_add_fetch(w->scanned, local, __ATOMIC_RELAXED);
                     return NULL;
                 }
+                if((local & 0xFFFF) == 0) {
+                    __atomic_add_fetch(w->scanned, local, __ATOMIC_RELAXED);
+                    local = 0;
+                    if(__atomic_load_n(w->found, __ATOMIC_RELAXED) ||
+                       (w->cancel && __atomic_load_n(w->cancel, __ATOMIC_RELAXED))) {
+                        return NULL;
+                    }
+                }
             }
-            if((local & 0xFFFF) == 0) {
-                __atomic_add_fetch(w->scanned, local, __ATOMIC_RELAXED);
-                local = 0;
-                if(__atomic_load_n(w->found, __ATOMIC_RELAXED) ||
-                   (w->cancel && __atomic_load_n(w->cancel, __ATOMIC_RELAXED))) {
+        } else {
+            /* BF1 NEON 4-wide fast path: derive 4 keys + decrypt per group of 4
+             * (same window; off0 and PSA_CHUNK are multiples of 4). */
+            for(uint32_t j = 0; j < PSA_CHUNK; j += 4) {
+                uint32_t base_c = (topbyte << 24) | (off0 + j);
+                uint32_t cc[4] = {base_c, base_c + 1, base_c + 2, base_c + 3};
+                uint32_t dd0[4], dd1[4];
+                psa_bf1_decrypt_x4(w->w0, w->w1, cc, w->sched, dd0, dd1);
+                local += 4;
+                for(int l = 0; l < 4; l++) {
+                    if((cc[l] & 0xFFFFFF) != (dd0[l] >> 8)) continue;
+                    if(teacrc(dd0[l], dd1[l]) != (dd1[l] & 0xFF)) continue;
+                    int expected = 0; /* first finder wins */
+                    if(__atomic_compare_exchange_n(
+                           w->found, &expected, 1, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
+                        w->out->seed = cc[l];
+                        w->out->d0 = dd0[l];
+                        w->out->d1 = dd1[l];
+                        w->out->bf_type = 1;
+                    }
+                    __atomic_add_fetch(w->scanned, local, __ATOMIC_RELAXED);
                     return NULL;
+                }
+                if((local & 0xFFFF) == 0) {
+                    __atomic_add_fetch(w->scanned, local, __ATOMIC_RELAXED);
+                    local = 0;
+                    if(__atomic_load_n(w->found, __ATOMIC_RELAXED) ||
+                       (w->cancel && __atomic_load_n(w->cancel, __ATOMIC_RELAXED))) {
+                        return NULL;
+                    }
                 }
             }
         }

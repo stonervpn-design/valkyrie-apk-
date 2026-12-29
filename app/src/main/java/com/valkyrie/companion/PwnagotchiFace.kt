@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -85,7 +85,7 @@ fun PwnagotchiFace(
     modifier: Modifier = Modifier,
 ) {
     // slow frame clock — drives the blink / look-around and keeps the uptime ticking
-    var t by remember { mutableStateOf(0L) }
+    var t by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) { withFrameMillis { t = it } } }
     val blink = (t / 560) % 2 == 0L
 

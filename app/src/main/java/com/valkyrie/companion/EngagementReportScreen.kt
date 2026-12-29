@@ -21,6 +21,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -57,7 +58,7 @@ fun EngagementReportScreen(onClose: () -> Unit) {
 
     var wifi by remember { mutableStateOf<List<WifiAudit.Finding>>(emptyList()) }
     var twins by remember { mutableStateOf<List<EvilTwin.Finding>>(emptyList()) }
-    var ssidCount by remember { mutableStateOf(0) }
+    var ssidCount by remember { mutableIntStateOf(0) }
     var ranWifi by remember { mutableStateOf(false) }
     val hosts = remember { mutableStateListOf<LanScan.Host>() }
     var lanBusy by remember { mutableStateOf(false) }
