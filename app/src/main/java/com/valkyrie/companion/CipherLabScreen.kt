@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -120,7 +121,7 @@ private fun Dst40Section(clip: ClipboardManager, scope: kotlinx.coroutines.Corou
     var resp2 by remember { mutableStateOf("") }
     var out by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var running by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf(0L) }
+    var progress by remember { mutableLongStateOf(0L) }
 
     DisposableEffect(Unit) { onDispose { if (running) CarCipher.carCancel() } }
 
@@ -274,7 +275,7 @@ private fun JlrSection(clip: ClipboardManager, scope: kotlinx.coroutines.Corouti
     var folded by remember { mutableStateOf("") }
     var out by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var running by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf(0L) }
+    var progress by remember { mutableLongStateOf(0L) }
 
     DisposableEffect(Unit) { onDispose { if (running) CarCipher.carCancel() } }
 

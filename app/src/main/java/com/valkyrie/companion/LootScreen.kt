@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -38,7 +39,7 @@ import com.valkyrie.companion.ui.ValkyrieMono
 fun LootScreen(onClose: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { LootStore(ctx) }
-    var tick by remember { mutableStateOf(0) }
+    var tick by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     val all = remember(tick) { store.all() }
     val shown = remember(tick, query) {

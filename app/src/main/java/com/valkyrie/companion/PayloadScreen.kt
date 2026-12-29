@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -52,7 +53,7 @@ fun PayloadScreen(onClose: () -> Unit) {
     var lhost by remember { mutableStateOf(seedHost) }
     var lport by remember { mutableStateOf("4444") }
     var serving by remember { mutableStateOf(false) }
-    var hits by remember { mutableStateOf(0) }
+    var hits by remember { mutableIntStateOf(0) }
     val main = remember { Handler(Looper.getMainLooper()) }
 
     DisposableEffect(Unit) { onDispose { server.stop() } }

@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -60,7 +61,7 @@ private val SWATCH = mapOf(
 
 private class BulbUi(val name: String, val mac: String) {
     var on by mutableStateOf(false)
-    var bri by mutableStateOf(50)
+    var bri by mutableIntStateOf(50)
     var color by mutableStateOf<String?>(null)
     var rssi by mutableStateOf<Int?>(null)
     var busy by mutableStateOf(false)

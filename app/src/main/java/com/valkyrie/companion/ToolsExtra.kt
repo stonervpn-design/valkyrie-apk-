@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -195,7 +196,7 @@ fun SignalGenScreen(onClose: () -> Unit) {
     var pickOpen by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf("debruijn") }
     var codeTxt by remember { mutableStateOf("") }
-    var freqIdx by remember { mutableStateOf(0) }
+    var freqIdx by remember { mutableIntStateOf(0) }
     var presetSel by remember { mutableStateOf(FlipperRf.AM650) }
     val freqs = listOf("433.92" to 433920000, "315" to 315000000, "868.35" to 868350000, "915" to 915000000)
     val presets = listOf("AM650" to FlipperRf.AM650, "AM270" to FlipperRf.AM270, "FM238" to FlipperRf.FM238, "FM476" to FlipperRf.FM476)
@@ -315,7 +316,7 @@ private val specBands = listOf(
 fun FreqAnalyzerScreen(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val connected = FlipperRf.connected
-    var bandIdx by remember { mutableStateOf(0) }
+    var bandIdx by remember { mutableIntStateOf(0) }
     var devIdx by remember { mutableStateOf(FlipperRf.DEV_AUTO) }
     var running by remember { mutableStateOf(false) }
     var live by remember { mutableStateOf<List<SpecPoint>>(emptyList()) }

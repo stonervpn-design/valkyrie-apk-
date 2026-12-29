@@ -23,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,7 +98,7 @@ fun MetaGlassesScreen(onClose: () -> Unit) {
     var running by remember { mutableStateOf(false) }
     var list by remember { mutableStateOf<List<GlassDev>>(emptyList()) }
     var diag by remember { mutableStateOf<List<SeenDev>>(emptyList()) }
-    var totalSeen by remember { mutableStateOf(0) }
+    var totalSeen by remember { mutableIntStateOf(0) }
     var showDiag by remember { mutableStateOf(false) }
     var huntTarget by remember { mutableStateOf<HuntTarget?>(null) }
 

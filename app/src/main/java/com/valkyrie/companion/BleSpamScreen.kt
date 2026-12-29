@@ -35,6 +35,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,7 +74,7 @@ fun BleSpamScreen(onClose: () -> Unit) {
 
     var kind by remember { mutableStateOf(BleSpam.Kind.APPLE_ACTION) }
     var running by remember { mutableStateOf(false) }
-    var sent by remember { mutableStateOf(0) }
+    var sent by remember { mutableIntStateOf(0) }
     var lastLabel by remember { mutableStateOf("") }
     var errText by remember { mutableStateOf<String?>(null) }
 

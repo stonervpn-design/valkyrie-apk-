@@ -42,6 +42,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -92,11 +94,11 @@ fun BandAnalyzerScreen(onClose: () -> Unit) {
     } catch (e: Exception) { true }
 
     var granted by remember { mutableStateOf(wifiPermOk()) }
-    var bandIdx by remember { mutableStateOf(0) } // 0 = 2.4 GHz, 1 = 5 GHz
+    var bandIdx by remember { mutableIntStateOf(0) } // 0 = 2.4 GHz, 1 = 5 GHz
     var aps by remember { mutableStateOf<List<BandScan.Ap>>(emptyList()) }
     var ble by remember { mutableStateOf<BleBandScanner.BleActivity?>(null) }
-    var lastUpdate by remember { mutableStateOf(0L) }
-    var tickNow by remember { mutableStateOf(0L) }
+    var lastUpdate by remember { mutableLongStateOf(0L) }
+    var tickNow by remember { mutableLongStateOf(0L) }
     var status by remember { mutableStateOf("") }
     val peaks = remember { mutableStateMapOf<Int, Float>() } // channel -> held peak fraction
 

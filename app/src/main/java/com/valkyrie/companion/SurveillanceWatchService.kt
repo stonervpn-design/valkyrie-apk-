@@ -13,6 +13,7 @@ import android.os.IBinder
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import java.util.Collections
 
@@ -22,7 +23,7 @@ import java.util.Collections
  */
 object SurvWatchState {
     var running by mutableStateOf(false)
-    var devicesSeen by mutableStateOf(0)
+    var devicesSeen by mutableIntStateOf(0)
     var lastAlert by mutableStateOf<String?>(null)
     val alerts = mutableStateListOf<String>()   // most-recent-first, capped
     fun pushAlert(s: String) {

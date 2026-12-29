@@ -13,12 +13,13 @@ import android.os.IBinder
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 
 /** Observable state of the capture-watch service, for the UI toggle (see CaptureSoundScreen). */
 object CaptureWatchState {
     var running by mutableStateOf(false)
-    var count by mutableStateOf(0)
+    var count by mutableIntStateOf(0)
     var last by mutableStateOf<String?>(null)
     val recent = mutableStateListOf<String>() // most-recent-first, capped
     fun push(title: String) {

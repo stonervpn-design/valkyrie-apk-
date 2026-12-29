@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -91,7 +92,7 @@ fun ValkyrieHuntScreen(target: HuntTarget, onClose: () -> Unit) {
     var rssi by remember { mutableStateOf(-127) }        // latest
     var smooth by remember { mutableStateOf(-127f) }     // EWMA for the bar + geiger
     var peak by remember { mutableStateOf(-127) }
-    var lastSeenMs by remember { mutableStateOf(0L) }
+    var lastSeenMs by remember { mutableLongStateOf(0L) }
     var hint by remember { mutableStateOf("—") }         // warmer / colder
     var prevSmooth by remember { mutableStateOf(-127f) }
     var status by remember { mutableStateOf(if (isRf && !FlipperRf.connected) "Link the Flipper to hunt RF." else "Hunting…") }

@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -241,7 +242,7 @@ private fun AppHeader(tab: Tab, fle: FlipperBle, onConnect: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     // Live capture count for the Archive subtitle, refreshed when that tab opens.
-    var captures by remember { mutableStateOf(0) }
+    var captures by remember { mutableIntStateOf(0) }
     LaunchedEffect(tab, fle.conn) {
         if (tab == Tab.ARCHIVE) {
             captures = ctx.getExternalFilesDir(null)

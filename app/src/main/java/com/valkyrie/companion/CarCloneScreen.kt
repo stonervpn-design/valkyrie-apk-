@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -197,7 +198,7 @@ private fun FrameCard(f: ArkeEngine.Frame) {
 private fun BarrierPanel(ctx: android.content.Context, scope: kotlinx.coroutines.CoroutineScope) {
     val protos = remember { if (ArkeEngine.available) ArkeEngine.Barriers.protocols() else emptyList() }
     var proto by remember { mutableStateOf(protos.firstOrNull()) }
-    var freq by remember { mutableStateOf(433920000) }
+    var freq by remember { mutableIntStateOf(433920000) }
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Pick a gate protocol, then brute-force all codes or send one.") }

@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,7 +77,7 @@ fun RenaultSeedScreen(onClose: () -> Unit) {
         Triple("AM650", FlipperRf.AM650, "FuriHalSubGhzPresetOok650Async"),
         Triple("AM270", FlipperRf.AM270, "FuriHalSubGhzPresetOok270Async"),
     )
-    var presetIdx by remember { mutableStateOf(0) }
+    var presetIdx by remember { mutableIntStateOf(0) }
 
     fun recover() {
         val clean = frameHex.filter { !it.isWhitespace() && it != ':' }.uppercase()

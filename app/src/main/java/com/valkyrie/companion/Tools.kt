@@ -85,6 +85,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -714,7 +715,7 @@ private fun Hitag2OffloadScreen(fle: FlipperBle, onClose: () -> Unit) {
     var crackingAll by remember { mutableStateOf(false) }
     var crackAllStatus by remember { mutableStateOf<String?>(null) }
     // Bumped on delete to re-read the saved-keys list from disk.
-    var savedRefresh by remember { mutableStateOf(0) }
+    var savedRefresh by remember { mutableIntStateOf(0) }
     val groups = loaded?.groupBy { it.uid } ?: emptyMap()
 
     val demoTraces = remember {

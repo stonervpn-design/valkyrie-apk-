@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,7 +89,7 @@ fun DeviceScreen(fle: FlipperBle, onConnect: () -> Unit, onOpenDecode: () -> Uni
     val connected = fle.conn == Conn.CONNECTED
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var battery by remember { mutableStateOf<String?>(null) }
-    var captures by remember { mutableStateOf(0) }
+    var captures by remember { mutableIntStateOf(0) }
     LaunchedEffect(connected) {
         captures = ctx.getExternalFilesDir(null)?.listFiles { f -> f.name.endsWith(".sub", true) }?.size ?: 0
         battery = if (connected) {
@@ -261,8 +262,8 @@ fun DecodeScreen() {
             SpecHandoff.tuneHz = null
         }
     }
-    var modIdx by remember { mutableStateOf(0) }
-    var devIdx by remember { mutableStateOf(2) }
+    var modIdx by remember { mutableIntStateOf(0) }
+    var devIdx by remember { mutableIntStateOf(2) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(if (ArkeEngine.available) "Engine ready · capture a fob via the Flipper" else "decode engine loading…") }
     val items = DecodeFeed.items

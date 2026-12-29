@@ -21,6 +21,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,9 +67,9 @@ fun BleTrackerScreen(onClose: () -> Unit) {
 
     var running by remember { mutableStateOf(false) }
     var followers by remember { mutableStateOf<List<BleTracker.Follower>>(emptyList()) }
-    var deviceCount by remember { mutableStateOf(0) }
-    var startedMs by remember { mutableStateOf(0L) }
-    var elapsedS by remember { mutableStateOf(0) }
+    var deviceCount by remember { mutableIntStateOf(0) }
+    var startedMs by remember { mutableLongStateOf(0L) }
+    var elapsedS by remember { mutableIntStateOf(0) }
 
     DisposableEffect(running, granted) {
         var stopScan: (() -> Unit)? = null

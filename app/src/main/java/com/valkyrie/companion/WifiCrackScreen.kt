@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -66,9 +68,9 @@ fun WifiCrackScreen(onClose: () -> Unit) {
     var wordlistName by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
-    var tested by remember { mutableStateOf(0) }
-    var startMs by remember { mutableStateOf(0L) }
-    var nowMs by remember { mutableStateOf(0L) }
+    var tested by remember { mutableIntStateOf(0) }
+    var startMs by remember { mutableLongStateOf(0L) }
+    var nowMs by remember { mutableLongStateOf(0L) }
     var result by remember { mutableStateOf("") }
     var status by remember {
         mutableStateOf(

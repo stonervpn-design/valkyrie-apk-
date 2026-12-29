@@ -26,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,9 +58,9 @@ fun UltrasonicScreen(onClose: () -> Unit) {
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
 
     var running by remember { mutableStateOf(false) }
-    var ultra by remember { mutableStateOf(0f) }        // near-ultrasonic energy (normalised)
-    var peakHz by remember { mutableStateOf(0) }
-    var audible by remember { mutableStateOf(0f) }
+    var ultra by remember { mutableFloatStateOf(0f) }        // near-ultrasonic energy (normalised)
+    var peakHz by remember { mutableIntStateOf(0) }
+    var audible by remember { mutableFloatStateOf(0f) }
     var spectrum by remember { mutableStateOf(FloatArray(28)) } // 14–22 kHz bins
 
     DisposableEffect(running, granted) {

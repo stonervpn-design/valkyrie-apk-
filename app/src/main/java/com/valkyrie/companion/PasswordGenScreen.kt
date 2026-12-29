@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,7 +34,7 @@ import kotlin.math.ln
 fun PasswordGenScreen(onClose: () -> Unit) {
     val clip: ClipboardManager = LocalClipboardManager.current
     val rng = remember { SecureRandom() }
-    var len by remember { mutableStateOf(20) }
+    var len by remember { mutableIntStateOf(20) }
     var upper by remember { mutableStateOf(true) }
     var lower by remember { mutableStateOf(true) }
     var digits by remember { mutableStateOf(true) }
