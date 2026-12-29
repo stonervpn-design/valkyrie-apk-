@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -117,10 +118,10 @@ class TotpStore(context: Context) {
     fun add(label: String, secret: String) {
         val set = HashSet(prefs.getStringSet(KEY, emptySet())!!)
         set.removeAll { it.startsWith("$label\u0001") }
-        set.add("$label\u0001$secret"); prefs.edit().putStringSet(KEY, set).apply()
+        set.add("$label\u0001$secret"); prefs.edit { putStringSet(KEY, set) }
     }
     fun remove(label: String) {
         val set = HashSet(prefs.getStringSet(KEY, emptySet())!!)
-        set.removeAll { it.startsWith("$label\u0001") }; prefs.edit().putStringSet(KEY, set).apply()
+        set.removeAll { it.startsWith("$label\u0001") }; prefs.edit { putStringSet(KEY, set) }
     }
 }

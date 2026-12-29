@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,7 +22,7 @@ class HueClient(ctx: Context) {
 
     fun save(newBase: String, newToken: String) {
         base = newBase.trim(); token = newToken.trim(); resolvedIp = null
-        prefs.edit().putString("base", base).putString("token", token).apply()
+        prefs.edit { putString("base", base); putString("token", token) }
     }
 
     private fun tok() = token.ifEmpty { null }

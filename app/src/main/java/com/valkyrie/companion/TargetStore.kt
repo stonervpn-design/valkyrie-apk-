@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.content.Context
 
 /**
@@ -29,14 +30,14 @@ class TargetStore(context: Context) {
             return all().firstOrNull { it.id == id }
         }
 
-    fun setActive(id: String?) = prefs.edit().apply {
+    fun setActive(id: String?) = prefs.edit {
         if (id == null) remove(ACTIVE) else putString(ACTIVE, id)
-    }.apply()
+    }
 
     fun newId(): String = "t" + System.currentTimeMillis().toString(36) + (0..0xFFFF).random().toString(36)
 
     private fun save(list: List<Target>) =
-        prefs.edit().putStringSet(KEY, list.map { TargetCodec.encode(it) }.toSet()).apply()
+        prefs.edit { putStringSet(KEY, list.map { TargetCodec.encode(it) }.toSet()) }
 
     private companion object {
         const val KEY = "targets"

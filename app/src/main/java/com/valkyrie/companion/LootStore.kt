@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.content.Context
 
 /**
@@ -12,7 +13,7 @@ class LootStore(context: Context) {
     fun add(l: Loot) {
         val set = (prefs.getStringSet(KEY, emptySet()) ?: emptySet()).toMutableSet()
         set.add(LootCodec.encode(l))
-        prefs.edit().putStringSet(KEY, set).apply()
+        prefs.edit { putStringSet(KEY, set) }
     }
 
     fun all(): List<Loot> =
@@ -27,7 +28,7 @@ class LootStore(context: Context) {
 
     fun delete(id: String) = save(all().filterNot { it.id == id })
 
-    fun clear() = prefs.edit().remove(KEY).apply()
+    fun clear() = prefs.edit { remove(KEY) }
 
     fun newId(): String = "l" + System.currentTimeMillis().toString(36) + (0..0xFFFF).random().toString(36)
 
@@ -41,7 +42,7 @@ class LootStore(context: Context) {
     }
 
     private fun save(list: List<Loot>) =
-        prefs.edit().putStringSet(KEY, list.map { LootCodec.encode(it) }.toSet()).apply()
+        prefs.edit { putStringSet(KEY, list.map { LootCodec.encode(it) }.toSet()) }
 
     private companion object {
         const val KEY = "loot"

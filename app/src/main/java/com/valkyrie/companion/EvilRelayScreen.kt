@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.app.Activity
 import android.nfc.NfcAdapter
 import android.nfc.Tag
@@ -239,7 +240,7 @@ fun EvilRelayScreen(onClose: () -> Unit) {
         ValkyrieCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    host, { host = it.trim(); prefs.edit().putString("evilrelay_ip", host).apply() },
+                    host, { host = it.trim(); prefs.edit { putString("evilrelay_ip", host) } },
                     Modifier.fillMaxWidth(), enabled = !running,
                     label = { Text("ESP32 IP (bridge) · port $RELAY_PORT", fontSize = 11.sp) }
                 )

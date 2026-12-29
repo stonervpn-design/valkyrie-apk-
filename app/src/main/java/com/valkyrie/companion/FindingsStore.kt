@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.content.Context
 
 /**
@@ -12,7 +13,7 @@ class FindingsStore(context: Context) {
     fun add(f: Finding) {
         val set = (prefs.getStringSet(KEY, emptySet()) ?: emptySet()).toMutableSet()
         set.add(FindingCodec.encode(f))
-        prefs.edit().putStringSet(KEY, set).apply()
+        prefs.edit { putStringSet(KEY, set) }
     }
 
     fun all(): List<Finding> =
@@ -20,7 +21,7 @@ class FindingsStore(context: Context) {
             .mapNotNull { FindingCodec.decode(it) }
             .sortedByDescending { it.tsMs }
 
-    fun clear() = prefs.edit().remove(KEY).apply()
+    fun clear() = prefs.edit { remove(KEY) }
 
     fun newId(): String = "f" + System.currentTimeMillis().toString(36) + (0..0xFFFF).random().toString(36)
 

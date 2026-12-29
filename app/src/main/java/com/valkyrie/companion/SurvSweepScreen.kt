@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -464,12 +465,12 @@ class LearnedStore(context: Context) {
         val set = HashSet(prefs.getStringSet(KEY, emptySet())!!)
         set.removeAll { it.startsWith(l.key + "\u0001") }
         set.add("${l.key}\u0001${l.category.name}\u0001${l.label}")
-        prefs.edit().putStringSet(KEY, set).apply()
+        prefs.edit { putStringSet(KEY, set) }
     }
 
     fun remove(key: String) {
         val set = HashSet(prefs.getStringSet(KEY, emptySet())!!)
         set.removeAll { it.startsWith("$key\u0001") }
-        prefs.edit().putStringSet(KEY, set).apply()
+        prefs.edit { putStringSet(KEY, set) }
     }
 }

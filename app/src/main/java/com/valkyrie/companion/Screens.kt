@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -702,7 +703,7 @@ fun SettingsScreen(fle: FlipperBle) {
             Column {
                 Eyebrow("APP", color = Valkyrie.amber); Spacer(Modifier.height(4.dp))
                 SettingToggle("Dynamic color", "match the phone's Material You palette", dynamicColor) {
-                    dynamicColor = it; prefs.edit().putBoolean("dynamic_color", it).apply()
+                    dynamicColor = it; prefs.edit { putBoolean("dynamic_color", it) }
                 }
             }
         }

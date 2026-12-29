@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -61,7 +62,7 @@ internal fun etLoad(ctx: Context): Map<String, MutableSet<String>> {
 
 private fun etSave(ctx: Context, m: Map<String, Set<String>>) {
     val raw = m.entries.flatMap { (s, bs) -> bs.map { "$s\t$it" } }.joinToString("\n")
-    ctx.getSharedPreferences(ET_PREFS, Context.MODE_PRIVATE).edit().putString(ET_KEY, raw).apply()
+    ctx.getSharedPreferences(ET_PREFS, Context.MODE_PRIVATE).edit { putString(ET_KEY, raw) }
 }
 
 /**

@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,7 +66,7 @@ object WhatsNew {
     }
 
     fun markSeen(ctx: Context) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, VERSION).apply()
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, VERSION) }
     }
 
     data class Item(val icon: ImageVector, val title: String, val body: String, val tag: String)

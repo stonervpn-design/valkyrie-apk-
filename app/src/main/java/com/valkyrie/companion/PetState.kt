@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,7 +31,7 @@ object PetState {
     fun addPwnd(ctx: Context, n: Int = 1) {
         ensureLoaded(ctx)
         pwnd = (pwnd + n).coerceAtLeast(0)
-        prefs(ctx).edit().putInt(K_PWND, pwnd).apply()
+        prefs(ctx).edit { putInt(K_PWND, pwnd) }
     }
 
     fun level(p: Int = pwnd.coerceAtLeast(0)): Int = 1 + p

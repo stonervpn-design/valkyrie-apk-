@@ -1,5 +1,6 @@
 package com.valkyrie.companion
 
+import androidx.core.content.edit
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +43,7 @@ private const val NG_KEY = "netguard_baseline_sig"
 private fun ngLoadSig(ctx: Context): Map<String, Set<Int>> =
     NetworkGuard.deserializeSig(ctx.getSharedPreferences(NG_PREFS, Context.MODE_PRIVATE).getString(NG_KEY, "") ?: "")
 private fun ngSaveSig(ctx: Context, sig: Map<String, Set<Int>>) =
-    ctx.getSharedPreferences(NG_PREFS, Context.MODE_PRIVATE).edit().putString(NG_KEY, NetworkGuard.serializeSig(sig)).apply()
+    ctx.getSharedPreferences(NG_PREFS, Context.MODE_PRIVATE).edit { putString(NG_KEY, NetworkGuard.serializeSig(sig)) }
 
 /**
  * Blue-team Network Guard. Scans your LAN ([LanScan]), lets you pin the current hosts as a trusted
