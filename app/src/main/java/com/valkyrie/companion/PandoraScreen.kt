@@ -71,7 +71,7 @@ fun PandoraScreen(onClose: () -> Unit) {
     var onair by remember { mutableStateOf("") }
     var subPath by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var dev by remember { mutableStateOf(-1) }   // -1 = save .sub; 0/1/2 = Flipper int/ext/auto
+    var dev by remember { mutableIntStateOf(-1) }   // -1 = save .sub; 0/1/2 = Flipper int/ext/auto
     var crackMsg by remember { mutableStateOf("") }
 
     // 0=D-605 (ARM), 1=MAX (ARM), 2=DXL-5000 (PIC). ARM supports decode/forge/TX;

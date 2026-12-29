@@ -203,7 +203,7 @@ private fun BarrierPanel(ctx: android.content.Context, scope: kotlinx.coroutines
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Pick a gate protocol, then brute-force all codes or send one.") }
     var savedPath by remember { mutableStateOf("") }
-    var dev by remember { mutableStateOf(-1) }   // -1 = save .sub; 0/1/2 = Flipper int/ext/auto
+    var dev by remember { mutableIntStateOf(-1) }   // -1 = save .sub; 0/1/2 = Flipper int/ext/auto
 
     suspend fun emit(fileName: String, text: String, what: String) {
         if (dev >= 0 && FlipperRf.connected) {

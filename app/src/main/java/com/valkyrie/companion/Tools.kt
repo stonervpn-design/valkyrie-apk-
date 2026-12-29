@@ -1120,7 +1120,7 @@ private fun ResultCard(uid: Long, key: ByteArray?, f0: SatTrace, elapsed: Int, o
     val txScope = rememberCoroutineScope()
     val txConnected = FlipperRf.connected
     var fiatVariant by remember { mutableStateOf("B") }
-    var fiatPreset by remember { mutableStateOf(FlipperRf.AM650) }
+    var fiatPreset by remember { mutableIntStateOf(FlipperRf.AM650) }
     var txBusy by remember { mutableStateOf(false) }
     var txStatus by remember { mutableStateOf("") }
     fun txFiat(c: Int, h: Long) {

@@ -255,7 +255,7 @@ fun DecodeScreen() {
         return
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var freqIdx by remember { mutableStateOf(DEFAULT_FREQ_IDX) }
+    var freqIdx by remember { mutableIntStateOf(DEFAULT_FREQ_IDX) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         SpecHandoff.tuneHz?.let { hz ->
             decodeFreqs.indices.minByOrNull { kotlin.math.abs(decodeFreqs[it].second - hz) }?.let { freqIdx = it }

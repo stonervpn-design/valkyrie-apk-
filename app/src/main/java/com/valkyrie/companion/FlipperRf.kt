@@ -2,7 +2,7 @@ package com.valkyrie.companion
 
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 
 /**
@@ -19,7 +19,7 @@ object FlipperRf {
 
     /** Radio used for ALL forge/replay TX. Default INTERNAL (the Flipper's own antenna); AUTO can
      *  route to an external CC1101 that may have no antenna attached, radiating almost nothing. */
-    var txDevice by mutableStateOf(DEV_INT)
+    var txDevice by mutableIntStateOf(DEV_INT)
 
     private const val DIR = "/ext/apps_data/valkyrie_companion"
     private const val FAP = "/ext/apps/Valkyrie/valkyrie_subghz_io.fap"

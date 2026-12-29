@@ -98,7 +98,7 @@ fun KeeLoqCrackScreen(onClose: () -> Unit) {
     var status by remember { mutableStateOf(if (ArkeEngine.available) "Paste a Flipper .sub (or load a saved one) and Crack." else "Decoder engine not started.") }
     var frames by remember { mutableStateOf<List<ArkeEngine.Frame>>(emptyList()) }
     val connected = FlipperRf.connected
-    var forgeBtn by remember { mutableStateOf(-1) }
+    var forgeBtn by remember { mutableIntStateOf(-1) }
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp, 2.dp, 16.dp, 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -197,7 +197,7 @@ fun SignalGenScreen(onClose: () -> Unit) {
     var mode by remember { mutableStateOf("debruijn") }
     var codeTxt by remember { mutableStateOf("") }
     var freqIdx by remember { mutableIntStateOf(0) }
-    var presetSel by remember { mutableStateOf(FlipperRf.AM650) }
+    var presetSel by remember { mutableIntStateOf(FlipperRf.AM650) }
     val freqs = listOf("433.92" to 433920000, "315" to 315000000, "868.35" to 868350000, "915" to 915000000)
     val presets = listOf("AM650" to FlipperRf.AM650, "AM270" to FlipperRf.AM270, "FM238" to FlipperRf.FM238, "FM476" to FlipperRf.FM476)
 
@@ -317,7 +317,7 @@ fun FreqAnalyzerScreen(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val connected = FlipperRf.connected
     var bandIdx by remember { mutableIntStateOf(0) }
-    var devIdx by remember { mutableStateOf(FlipperRf.DEV_AUTO) }
+    var devIdx by remember { mutableIntStateOf(FlipperRf.DEV_AUTO) }
     var running by remember { mutableStateOf(false) }
     var live by remember { mutableStateOf<List<SpecPoint>>(emptyList()) }
     val maxR = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }   // per-channel max

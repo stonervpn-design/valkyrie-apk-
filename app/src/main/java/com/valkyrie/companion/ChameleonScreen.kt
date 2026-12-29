@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -227,7 +228,7 @@ fun ChameleonScreen(onClose: () -> Unit) {
 }
 
 @Composable private fun SlotsView(cham: ChameleonBle) {
-    var active by remember { mutableStateOf(-1) }
+    var active by remember { mutableIntStateOf(-1) }
     var hf by remember { mutableStateOf<IntArray?>(null) }; var lf by remember { mutableStateOf<IntArray?>(null) }
     fun reload() {
         cham.command(ChameleonProto.GET_ACTIVE_SLOT) { st, d -> if (ok(st) && d != null && d.isNotEmpty()) active = d[0].toInt() and 0xFF }

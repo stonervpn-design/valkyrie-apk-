@@ -60,7 +60,7 @@ fun TetraWatchScreen(onClose: () -> Unit) {
 
     var running by remember { mutableStateOf(false) }
     var detected by remember { mutableStateOf(false) }
-    var peak by remember { mutableStateOf(-127) }
+    var peak by remember { mutableIntStateOf(-127) }
     var peakHz by remember { mutableIntStateOf(0) }
     var lastHitMs by remember { mutableLongStateOf(0L) }
     var hitLoc by remember { mutableStateOf<String?>(null) }
