@@ -1,0 +1,15 @@
+* text=auto
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.kt text eol=lf
+*.kts text eol=lf
+*.swift text eol=lf
+*.pbxproj text eol=lf
+*.plist text eol=lf
+*.xcconfig text eol=lf
+*.xcscheme text eol=lf
+*.jar binary
+*.png binary

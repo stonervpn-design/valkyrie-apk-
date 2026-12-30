@@ -1,0 +1,75 @@
+name: iOS
+
+# Builds the Valkyrie iOS app (Compose Multiplatform) on a GitHub-hosted macOS
+# runner and produces an UNSIGNED .ipa plus a simulator screenshot. No Apple
+# account or secrets required. Re-sign the .ipa for a device with Sideloadly /
+# AltStore (free Apple ID, 7-day cert).
+#
+# The Kotlin Multiplatform project lives in iosport/. Kotlin 2.4.21 is pinned to
+# match Xcode 26.4 (installed on macos-26); Kotlin 2.5.x would require Xcode 27.
+
+on:
+  push:
+    branches: [ios-port, main]
+    paths:
+      - 'iosport/**'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    paths:
+      - 'iosport/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: iosport
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          build-root-directory: iosport
+      - name: Select Xcode 26.4 (aligned with Kotlin 2.4.21)
+        run: bash ci/xcode.sh 26.4
+      - name: Shared Kotlin tests on iOS simulator
+        run: bash ci/test-ios.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-test-reports
+          path: iosport/build/ci/ios-test-reports
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Build Compose iOS app for simulator and save screenshot
+        run: bash ci/simulator.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: simulator-screenshot
+          path: iosport/build/ci/simulator.png
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Build unsigned Release iPhone .ipa
+        run: bash ci/unsigned.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-ipa
+          path: iosport/build/ci/App-unsigned.ipa
+          retention-days: 14

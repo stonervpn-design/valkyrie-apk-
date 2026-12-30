@@ -1,0 +1,17 @@
+.gradle/
+.kotlin/
+.idea/
+*.iml
+build/
+*/build/
+local.properties
+.DS_Store
+iosApp/iosApp.xcodeproj/xcuserdata/
+iosApp/iosApp.xcodeproj/project.xcworkspace/xcuserdata/
+*.p12
+*.cer
+*.pem
+*.key
+*.csr
+*.p8
+*.mobileprovision
