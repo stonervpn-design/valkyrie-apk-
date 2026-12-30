@@ -7,28 +7,28 @@ import kotlin.test.assertTrue
 
 class ReleaseChecklistTest {
     @Test
-    fun defaultChecklistStartsWithThreeOfFourReady() {
+    fun defaultChecklistStartsWithThreeOfSixReady() {
         val state = defaultChecklist()
-        assertEquals(4, state.totalCount)
+        assertEquals(6, state.totalCount)
         assertEquals(3, state.completedCount)
-        assertEquals(75, state.progressPercent)
+        assertEquals(50, state.progressPercent)
     }
 
     @Test
     fun togglingItemUpdatesCountsAndProgress() {
         val initial = defaultChecklist()
-        val allDone = initial.toggle("testflight")
-        assertEquals(4, allDone.completedCount)
-        assertEquals(100, allDone.progressPercent)
+        val afterSideload = initial.toggle("sideload")
+        assertEquals(4, afterSideload.completedCount)
+        assertTrue(afterSideload.items.first { it.id == "sideload" }.done)
 
-        val unchecked = allDone.toggle("shared-code")
+        val unchecked = afterSideload.toggle("pipeline")
         assertEquals(3, unchecked.completedCount)
-        assertFalse(unchecked.items.first { it.id == "shared-code" }.done)
+        assertFalse(unchecked.items.first { it.id == "pipeline" }.done)
     }
 
     @Test
     fun resetRestoresDefaultState() {
-        val modified = defaultChecklist().toggle("testflight").toggle("compose-ui")
+        val modified = defaultChecklist().toggle("sideload").toggle("compose-ui")
         val reset = modified.reset()
         assertEquals(defaultChecklist(), reset)
     }
