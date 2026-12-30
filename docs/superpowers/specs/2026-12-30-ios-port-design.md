@@ -1,7 +1,7 @@
 # Valkyrie — iOS port design
 
 **Date:** 2026-12-30
-**Status:** Approved by owner ("just cook"); phase 0 in progress.
+**Status:** Approved by owner ("just cook"). Phase 0 GREEN on 2026-12-30: CI builds an unsigned .ipa + the Compose UI renders on the iOS simulator. Not yet on the physical iPad (needs sideload).
 
 ## Intent / why
 
